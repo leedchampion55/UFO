@@ -34,6 +34,7 @@ export NEXT_PUBLIC_APP_URL="http://127.0.0.1:3100"
 export APP_RUNTIME_MODE="local"
 export APP_ENVIRONMENT="staging"
 export STAGING_ACCESS_ENABLED="true"
+export STAGING_PUBLIC_PREVIEW_ENABLED="false"
 export STAGING_ACCESS_USERNAME="browser-staging-operator"
 export STAGING_ACCESS_PASSWORD="browser-only-staging-gateway-password"
 export TRUSTED_PROXY_MODE="local"
@@ -50,4 +51,7 @@ npx prisma db seed --config prisma7.config.ts >/dev/null
 npx tsx scripts/prepare-browser-fixtures.ts
 npm run build >/dev/null
 npx playwright test
+export STAGING_PUBLIC_PREVIEW_ENABLED="true"
+export PUBLIC_SUBMISSIONS_ENABLED="false"
+npx playwright test tests/browser/public-preview.spec.ts --project=public-preview-chromium
 printf '{"timestamp":"%s","level":"info","event":"browser.smoke_completed","database":"disposable"}\n' "$(date -u +%FT%TZ)"

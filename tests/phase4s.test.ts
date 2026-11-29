@@ -6,7 +6,17 @@ import { validateServiceEnvironment } from "@/lib/env";
 import type { PrivateObjectStorage, StoredObjectInfo } from "@/lib/storage/types";
 import { proxy } from "@/proxy";
 
-const gatewayKeys = ["APP_ENVIRONMENT", "STAGING_ACCESS_ENABLED", "STAGING_ACCESS_USERNAME", "STAGING_ACCESS_PASSWORD"] as const;
+const gatewayKeys = ["APP_ENVIRONMENT", "STAGING_ACCESS_ENABLED", "STAGING_PUBLIC_PREVIEW_ENABLED", "STAGING_ACCESS_USERNAME", "STAGING_ACCESS_PASSWORD"] as const;
+
+const protectedStaging = {
+  APP_ENVIRONMENT: "staging",
+  STAGING_ACCESS_ENABLED: "true",
+  STAGING_PUBLIC_PREVIEW_ENABLED: "false",
+  STAGING_ACCESS_USERNAME: "operator",
+  STAGING_ACCESS_PASSWORD: "a-unique-staging-password-that-is-long",
+};
+
+const previewStaging = { ...protectedStaging, STAGING_PUBLIC_PREVIEW_ENABLED: "true" };
 
 async function withGatewayEnvironment(values: Record<string, string | undefined>, callback: () => Promise<void> | void) {
   const previous = Object.fromEntries(gatewayKeys.map((key) => [key, process.env[key]]));
@@ -44,7 +54,7 @@ const production = { NODE_ENV: "production", APP_RUNTIME_MODE: "production" } sa
 
 describe("Phase 4S.1 staging hardening", { concurrency: false }, () => {
   it("blocks unauthenticated staging traffic and permits valid independent gateway credentials", async () => {
-    await withGatewayEnvironment({ APP_ENVIRONMENT: "staging", STAGING_ACCESS_ENABLED: "true", STAGING_ACCESS_USERNAME: "operator", STAGING_ACCESS_PASSWORD: "a-unique-staging-password-that-is-long" }, () => {
+    await withGatewayEnvironment(protectedStaging, () => {
       const denied = proxy(new NextRequest("https://staging.ufo.test/register"));
       assert.equal(denied.status, 401);
       assert.match(denied.headers.get("www-authenticate") ?? "", /^Basic /);
@@ -59,13 +69,80 @@ describe("Phase 4S.1 staging hardening", { concurrency: false }, () => {
   });
 
   it("allows only exact health GETs and the exact signed-webhook route through the gateway", async () => {
-    await withGatewayEnvironment({ APP_ENVIRONMENT: "staging", STAGING_ACCESS_ENABLED: "true", STAGING_ACCESS_USERNAME: "operator", STAGING_ACCESS_PASSWORD: "a-unique-staging-password-that-is-long" }, () => {
+    await withGatewayEnvironment(protectedStaging, () => {
       assert.equal(proxy(new NextRequest("https://staging.ufo.test/health/live")).status, 200);
       assert.equal(proxy(new NextRequest("https://staging.ufo.test/health/ready")).status, 200);
       assert.equal(proxy(new NextRequest("https://staging.ufo.test/health/live", { method: "POST" })).status, 401);
       assert.equal(proxy(new NextRequest("https://staging.ufo.test/api/webhooks/resend", { method: "POST" })).status, 200);
       assert.equal(proxy(new NextRequest("https://staging.ufo.test/api/webhooks/resend", { method: "GET" })).status, 401);
       assert.equal(proxy(new NextRequest("https://staging.ufo.test/api/auth/sign-in", { method: "POST" })).status, 401);
+    });
+  });
+
+  it("allows only allowlisted read-only public preview pages, assets and publication-checked media", async () => {
+    await withGatewayEnvironment(previewStaging, () => {
+      for (const pathname of [
+        "/",
+        "/about",
+        "/contact",
+        "/encounters",
+        "/encounters/public-case",
+        "/guidelines",
+        "/matts-files",
+        "/members/public-member",
+        "/mothership",
+        "/mothership/public-topic",
+        "/privacy",
+        "/terms",
+        "/_next/static/chunks/app.js",
+        "/_next/image?url=%2Freference-artwork.png&w=1200&q=75",
+        "/reference-artwork.png",
+        "/favicon.ico",
+        "/manifest.webmanifest",
+        "/api/auth/get-session",
+        "/api/media/published-media-id",
+      ]) {
+        const response = proxy(new NextRequest(`https://staging.ufo.test${pathname}`));
+        assert.equal(response.status, 200, `${pathname} should be publicly readable`);
+        assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow, noarchive");
+      }
+      assert.equal(proxy(new NextRequest("https://staging.ufo.test/reference-artwork.png", { method: "HEAD" })).status, 200);
+    });
+  });
+
+  it("keeps accounts, administration, submissions and every unauthenticated mutation behind the gateway during preview", async () => {
+    await withGatewayEnvironment(previewStaging, () => {
+      for (const pathname of [
+        "/account",
+        "/admin",
+        "/admin/login",
+        "/forgot-password",
+        "/mothership/new",
+        "/register",
+        "/removal-request",
+        "/report",
+        "/reset-password",
+        "/sign-in",
+        "/api/encounters",
+        "/api/removal-requests",
+        "/api/auth/sign-in",
+        "/api/media/private/id",
+        "/mothership/%6eew",
+        "/_next/static/../admin",
+      ]) assert.equal(proxy(new NextRequest(`https://staging.ufo.test${pathname}`)).status, 401, `${pathname} must remain protected`);
+
+      for (const pathname of [
+        "/",
+        "/encounters/public-case",
+        "/mothership",
+        "/mothership/public-topic",
+        "/api/auth/sign-up/email",
+        "/api/encounters",
+        "/api/media/published-media-id",
+      ]) assert.equal(proxy(new NextRequest(`https://staging.ufo.test${pathname}`, { method: "POST" })).status, 401, `POST ${pathname} must require gateway authentication`);
+
+      const authorization = `Basic ${Buffer.from("operator:a-unique-staging-password-that-is-long").toString("base64")}`;
+      assert.equal(proxy(new NextRequest("https://staging.ufo.test/admin", { headers: { authorization } })).status, 200);
     });
   });
 
@@ -79,12 +156,18 @@ describe("Phase 4S.1 staging hardening", { concurrency: false }, () => {
     await withGatewayEnvironment({ APP_ENVIRONMENT: "production", STAGING_ACCESS_ENABLED: "false", STAGING_ACCESS_USERNAME: undefined, STAGING_ACCESS_PASSWORD: undefined }, () => {
       assert.equal(proxy(new NextRequest("https://ufo.test/")).status, 200);
     });
+    await withGatewayEnvironment({ APP_ENVIRONMENT: "production", STAGING_ACCESS_ENABLED: "false", STAGING_PUBLIC_PREVIEW_ENABLED: "true", STAGING_ACCESS_USERNAME: undefined, STAGING_ACCESS_PASSWORD: undefined }, () => {
+      assert.equal(proxy(new NextRequest("https://ufo.test/")).status, 503);
+    });
   });
 
   it("validates least-privilege web, worker, migration, maintenance and backup environments", () => {
     const liveR2 = { STORAGE_DRIVER: "r2", R2_ENDPOINT: "https://account.eu.r2.cloudflarestorage.com", R2_BUCKET: "staging-evidence", R2_ACCESS_KEY_ID: "runtimekey", R2_SECRET_ACCESS_KEY: "r".repeat(32), R2_REGION: "auto", R2_FORCE_PATH_STYLE: "false" };
     const web = { ...production, APP_ENVIRONMENT: "staging", STAGING_ACCESS_ENABLED: "true", STAGING_ACCESS_USERNAME: "operator", STAGING_ACCESS_PASSWORD: "s".repeat(40), DATABASE_URL: pooledUrl, BETTER_AUTH_SECRET: "a".repeat(40), RATE_LIMIT_SECRET: "b".repeat(40), BETTER_AUTH_URL: "https://staging.ufo.test", NEXT_PUBLIC_APP_URL: "https://staging.ufo.test", TRUSTED_PROXY_MODE: "railway", EMAIL_DRIVER: "resend", RESEND_WEBHOOK_SECRET: `whsec_${"w".repeat(32)}`, ADMIN_NOTIFICATION_EMAIL: "operator@ufo.test", ...liveR2 } satisfies NodeJS.ProcessEnv;
     assert.equal(validateServiceEnvironment("web", web).DATABASE_URL, pooledUrl);
+    assert.equal(validateServiceEnvironment("web", web).STAGING_PUBLIC_PREVIEW_ENABLED, "false");
+    assert.equal(validateServiceEnvironment("web", { ...web, STAGING_PUBLIC_PREVIEW_ENABLED: "true", PUBLIC_SUBMISSIONS_ENABLED: "false" }).STAGING_PUBLIC_PREVIEW_ENABLED, "true");
+    assert.throws(() => validateServiceEnvironment("web", { ...web, STAGING_PUBLIC_PREVIEW_ENABLED: "true", PUBLIC_SUBMISSIONS_ENABLED: "true" }), /public submissions disabled/);
     assert.throws(() => validateServiceEnvironment("web", { ...web, DIRECT_URL: directUrl }), /privileged variables/);
 
     const worker = { ...production, DATABASE_URL: pooledUrl, RATE_LIMIT_SECRET: "b".repeat(40), EMAIL_DRIVER: "resend", RESEND_API_KEY: `re_${"k".repeat(32)}`, RESEND_FROM: "What the UFO?! <no-reply@notify.ufo.test>", RESEND_SENDING_DOMAIN: "notify.ufo.test" } satisfies NodeJS.ProcessEnv;

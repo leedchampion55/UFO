@@ -206,6 +206,7 @@ export function validateServiceEnvironment(role: ServiceRole, environment: NodeJ
     TRUSTED_PROXY_MODE: z.enum(["none", "local", "railway"]).default("local"),
     APP_ENVIRONMENT: z.enum(["local", "staging", "production"]).optional(),
     STAGING_ACCESS_ENABLED: z.enum(["true", "false"]).optional(),
+    STAGING_PUBLIC_PREVIEW_ENABLED: z.enum(["true", "false"]).default("false"),
     STAGING_ACCESS_USERNAME: z.string().optional(),
     STAGING_ACCESS_PASSWORD: z.string().optional(),
     EMAIL_DRIVER: z.enum(["development", "resend"]).default("development"),
@@ -234,6 +235,7 @@ export function validateServiceEnvironment(role: ServiceRole, environment: NodeJ
   validateLiveR2(role, data, production);
   if (production && (data.EMAIL_DRIVER !== "resend" || !data.RESEND_WEBHOOK_SECRET || !data.ADMIN_NOTIFICATION_EMAIL || PROVIDER_PLACEHOLDER.test(data.RESEND_WEBHOOK_SECRET))) throw new Error("Invalid web environment: production webhook and notification configuration is incomplete");
   if (data.APP_ENVIRONMENT === "staging" && stagingGatewayConfiguration(data).state !== "enabled") throw new Error("Invalid web environment: staging access protection is incomplete");
+  if (data.STAGING_PUBLIC_PREVIEW_ENABLED === "true" && (data.APP_ENVIRONMENT !== "staging" || data.PUBLIC_SUBMISSIONS_ENABLED !== "false")) throw new Error("Invalid web environment: staging public preview requires staging mode with public submissions disabled");
   return data;
 }
 

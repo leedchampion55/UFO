@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isStagingGatewayException, stagingGatewayAllowsRequest, stagingGatewayConfiguration } from "@/lib/staging-gateway";
+import { isStagingGatewayException, isStagingPublicPreviewRequest, stagingGatewayAllowsRequest, stagingGatewayConfiguration } from "@/lib/staging-gateway";
 
 const STAGING_ROBOTS = "noindex, nofollow, noarchive";
 
@@ -30,7 +30,11 @@ export function proxy(request: NextRequest) {
   const staging = gateway.state !== "disabled";
   if (staging && !isStagingGatewayException(request.method, request.nextUrl.pathname)) {
     if (gateway.state === "invalid") return stagingBlockedResponse("invalid");
-    if (!stagingGatewayAllowsRequest(request.headers.get("authorization"), gateway)) return stagingBlockedResponse("enabled");
+    const gatewayAuthenticated = stagingGatewayAllowsRequest(request.headers.get("authorization"), gateway);
+    const publicPreviewAllowed = gateway.state === "enabled"
+      && gateway.publicPreviewEnabled
+      && isStagingPublicPreviewRequest(request.method, request.nextUrl.pathname);
+    if (!gatewayAuthenticated && !publicPreviewAllowed) return stagingBlockedResponse("enabled");
   }
 
   if (!needsContentSecurityPolicy(request)) {

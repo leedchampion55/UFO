@@ -22,7 +22,7 @@ Node.js 22, `next start`, Prisma 7 with the PostgreSQL adapter, Better Auth, Sha
 
 The three code/configuration blockers are implemented and locally verified:
 
-1. **Authenticated staging barrier.** Next.js `proxy.ts` challenges every staging route and asset with separate HTTP Basic credentials. It uses fixed-length digest comparison and fails closed when staging protection is incomplete. The only unauthenticated exceptions are exact `GET /health/live`, exact `GET /health/ready`, and exact `POST /api/webhooks/resend`. The webhook still requires its signed raw payload; no `/api`, auth or admin group is exempt. Every staging response receives `X-Robots-Tag: noindex, nofollow, noarchive`.
+1. **Authenticated staging barrier.** Next.js `proxy.ts` challenges every staging route and asset with separate HTTP Basic credentials. It uses fixed-length digest comparison and fails closed when staging protection is incomplete. The default is fully password protected. An optional `STAGING_PUBLIC_PREVIEW_ENABLED=true` mode opens only allowlisted public GET/HEAD pages, assets, published-content details and publication-checked media; accounts, administration, submissions, registration, APIs and all mutations retain the gateway. The operational exceptions remain exact `GET /health/live`, exact `GET /health/ready`, and exact `POST /api/webhooks/resend`. Every staging response receives `X-Robots-Tag: noindex, nofollow, noarchive`.
 2. **Service-specific least privilege.** Web, email worker, email/rate-limit maintenance, media maintenance, media backup, migration and database-backup roles validate distinct environment contracts. Hosted processes reject privileged variables belonging to another role. The web no longer receives `DIRECT_URL` or the Resend sending API key; the webhook verifier uses only its signing secret. The worker receives no auth, R2, migration, webhook or administrator-notification credential.
 3. **Durable logical backups.** The backup creates a PostgreSQL custom archive, validates it, encrypts it with AES-256-CBC/PBKDF2, and uploads it plus a SHA-256 commit marker to a separate local or R2-compatible private object store. Upload is read-back verified; incomplete and corrupt objects are rejected. Retention is dry-run by default. Restoration requires explicit isolated-target confirmation and refuses URLs matching runtime, migration or backup sources. `Dockerfile.backup` combines Node 22 with PostgreSQL 16 client tools.
 
@@ -119,13 +119,26 @@ Recommended first implementation:
 
 - Set `APP_ENVIRONMENT=staging` and `STAGING_ACCESS_ENABLED=true`; startup fails if the remaining gateway configuration is incomplete.
 - Supply a 3–64 character username without `:` and a separate password of at least 32 characters through sealed Railway variables.
-- The application proxy uses HTTP Basic authentication for all staging traffic. HTTPS is mandatory in hosted mode; never reuse member, administrator or provider credentials.
+- The application proxy uses HTTP Basic authentication for all staging traffic by default. HTTPS is mandatory in hosted mode; never reuse member, administrator or provider credentials.
 - Exempt only `GET /health/live`, `GET /health/ready` and signed `POST /api/webhooks/resend`. Method and exact path are part of each exception.
 - Do not exempt registration, submissions, admin routes, media routes, Next.js data endpoints or arbitrary `/api` paths.
 - Browser smoke tests supply access credentials from their own sealed test environment.
 - Return `X-Robots-Tag: noindex, nofollow, noarchive` everywhere and show a prominent `STAGING — SYNTHETIC DATA ONLY` identity after authentication.
 - Keep staging secrets, cookies, MFA seeds, database roles, R2 buckets/tokens, Resend key/webhook and monitoring project separate from production.
 - Rotate the staging gateway credential after contractors or testers lose access.
+
+### Optional read-only public preview
+
+To share public content without sharing the staging Basic credentials, change only the web service variables below and manually redeploy:
+
+```text
+STAGING_PUBLIC_PREVIEW_ENABLED=true
+PUBLIC_SUBMISSIONS_ENABLED=false
+```
+
+Preview visitors may make GET/HEAD requests for Home, About, Contact, Encounters and their public case pages, Matt’s Files, The Mothership and its public topics, public member profiles, Guidelines, Privacy, Terms, required Next.js/static assets, session-status lookup and the protected media route. The media route still performs its database publication/readiness check, so pending, unpublished and removed evidence remains inaccessible. Registration, sign-in/account pages, Mission Control, encounter reporting/removal, new discussions and all unauthenticated POST requests remain behind Basic authentication. Existing Basic credentials continue to grant authorised operators access to the complete staging site.
+
+Startup validation refuses preview mode unless `APP_ENVIRONMENT=staging`, the Basic gateway remains fully configured, and `PUBLIC_SUBMISSIONS_ENABLED=false`. Unknown preview values fail closed. To restore the original password-protected staging mode, set `STAGING_PUBLIC_PREVIEW_ENABLED=false` and manually redeploy; no credential or database change is required. Retest a public page, `/admin`, `/register`, a POST request, the two health endpoints, the signed webhook and the `X-Robots-Tag` header after either change.
 
 If a project-owned domain is later placed behind Cloudflare Access, it can replace the application Basic-auth-style gateway. That option requires a domain/DNS change and is outside this task. `robots.txt`, noindex, an obscure URL and Railway's generated hostname are not security controls.
 
@@ -148,6 +161,7 @@ Service codes: **W** web, **E** email worker, **M** maintenance, **G** migration
 | `TRUSTED_PROXY_MODE` | Railway client-IP trust policy | No | W | No | `railway`; spoofed forwarding test passes |
 | `PUBLIC_SUBMISSIONS_ENABLED` | Emergency encounter-submission switch | No | W | Environment decision | `true` for acceptance; `false` returns safe 503 |
 | `STAGING_ACCESS_ENABLED` | Access barrier switch | No | W | Staging only | `true`; unauthenticated routes rejected |
+| `STAGING_PUBLIC_PREVIEW_ENABLED` | Read-only public-page allowlist | No | W | Staging only | Defaults `false`; `true` requires submissions disabled; protected routes still return 401 |
 | `STAGING_ACCESS_USERNAME` | Staging gateway identity | Sensitive | W | Staging only | Sealed; never logged; no colon |
 | `STAGING_ACCESS_PASSWORD` | High-entropy gateway secret | Yes | W/browser CI | Staging only | Sealed; at least 32 characters; wrong credential rejected |
 | `DATABASE_URL` | Neon pooled runtime URL | Yes | W E M | Yes | `-pooler` host, `sslmode=require`, readiness succeeds |
