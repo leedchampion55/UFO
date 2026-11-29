@@ -98,10 +98,31 @@ test.describe.serial("production journey smoke tests", () => {
     expect((await fetch(`${origin}/api/webhooks/resend`, { method: "POST", body: "{}", headers: { "content-type": "application/json" } })).status).toBe(400);
   });
 
-  test("homepage, artwork, navigation, archive and health load", async ({ page }) => {
+  test("@icons homepage, artwork, navigation, archive and health load", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.locator('img[src*="reference-artwork"]')).toBeVisible();
+    await expect(page.locator('link[rel="icon"][href*="favicon.ico"]')).toHaveCount(1);
+    await expect(page.locator('link[rel="icon"][href*="/icon"]')).toHaveCount(1);
+    await expect(page.locator('link[rel="apple-touch-icon"][href*="apple-icon"]')).toHaveCount(1);
+    await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
+    for (const iconPath of [
+      "/favicon.ico",
+      "/favicon-32x32.png",
+      "/favicon-48x48.png",
+      "/icon-192x192.png",
+      "/icon-512x512.png",
+    ]) {
+      const iconResponse = await page.request.get(iconPath);
+      expect(iconResponse.status(), `${iconPath} is served`).toBe(200);
+      expect(iconResponse.headers()["content-type"], `${iconPath} is an image`).toMatch(/^image\//);
+    }
+    const manifestResponse = await page.request.get("/manifest.webmanifest");
+    expect(manifestResponse.status()).toBe(200);
+    expect((await manifestResponse.json()).icons).toEqual(expect.arrayContaining([
+      expect.objectContaining({ src: "/icon-192x192.png", sizes: "192x192" }),
+      expect.objectContaining({ src: "/icon-512x512.png", sizes: "512x512" }),
+    ]));
     await page.getByRole("link", { name: /encounters/i }).first().click();
     await expect(page).toHaveURL(/\/encounters/);
     expect((await page.request.get("/health/live")).status()).toBe(200);
