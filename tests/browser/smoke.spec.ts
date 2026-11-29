@@ -68,6 +68,47 @@ async function expectUncroppedHeroArtwork(page: Page) {
   expect(Math.abs(geometry.imageWidth / geometry.imageHeight - 1.5)).toBeLessThan(0.002);
 }
 
+async function expectCategoryCardsReady(page: Page) {
+  const cards = page.locator(".unknown-tile");
+  await expect(cards).toHaveCount(4);
+  const geometry = await cards.evaluateAll((elements) => elements.map((card) => {
+    const image = card.querySelector("img")!;
+    const content = card.querySelector(":scope > div")!;
+    const cardBox = card.getBoundingClientRect();
+    const imageBox = image.getBoundingClientRect();
+    const contentBox = content.getBoundingClientRect();
+    const imageStyle = getComputedStyle(image);
+    const contentStyle = getComputedStyle(content);
+    const overlayStyle = getComputedStyle(card, "::after");
+    return {
+      card: { width: cardBox.width, height: cardBox.height },
+      image: { width: imageBox.width, height: imageBox.height, leftDelta: imageBox.left - cardBox.left, topDelta: imageBox.top - cardBox.top, position: imageStyle.position, zIndex: imageStyle.zIndex, objectFit: imageStyle.objectFit },
+      content: { bottomGap: cardBox.bottom - contentBox.bottom, visibility: contentStyle.visibility, opacity: contentStyle.opacity, zIndex: contentStyle.zIndex },
+      overlay: { zIndex: overlayStyle.zIndex, pointerEvents: overlayStyle.pointerEvents },
+      hasInlineStyle: image.hasAttribute("style"),
+      text: content.textContent,
+    };
+  }));
+  for (const card of geometry) {
+    expect(card.image.position).toBe("absolute");
+    expect(card.image.objectFit).toBe("cover");
+    expect(card.image.zIndex).toBe("0");
+    expect(card.overlay.zIndex).toBe("1");
+    expect(card.overlay.pointerEvents).toBe("none");
+    expect(card.content.zIndex).toBe("2");
+    expect(card.content.visibility).toBe("visible");
+    expect(card.content.opacity).toBe("1");
+    expect(card.hasInlineStyle).toBe(false);
+    expect(card.text).toContain("Browse files");
+    expect(Math.abs(card.image.width - card.card.width)).toBeLessThan(3);
+    expect(Math.abs(card.image.height - card.card.height)).toBeLessThan(3);
+    expect(Math.abs(card.image.leftDelta)).toBeLessThan(2);
+    expect(Math.abs(card.image.topDelta)).toBeLessThan(2);
+    expect(card.content.bottomGap).toBeGreaterThanOrEqual(0);
+  }
+  return geometry;
+}
+
 test("@hero @mobile homepage artwork keeps its intrinsic layout across loading and navigation", async ({ page }) => {
   for (const viewport of [
     { width: 1440, height: 1000 },
@@ -85,6 +126,31 @@ test("@hero @mobile homepage artwork keeps its intrinsic layout across loading a
     await expect(page).toHaveURL(/\/$/);
     await expectUncroppedHeroArtwork(page);
   }
+});
+
+test("@hero @mobile category cards are complete on cold load, refresh and history navigation", async ({ page }) => {
+  await page.goto("/");
+  const initialGeometry = await expectCategoryCardsReady(page);
+  const section = page.locator(".unknown-section");
+  await section.scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator(".unknown-tile img").evaluateAll((images) => images.map((image) => (image as HTMLImageElement).naturalWidth))).toEqual([768, 768, 768, 768]);
+  const initialScreenshot = await section.screenshot();
+
+  await page.reload();
+  expect(await expectCategoryCardsReady(page)).toEqual(initialGeometry);
+  await section.scrollIntoViewIfNeeded();
+  expect((await section.screenshot()).equals(initialScreenshot)).toBe(true);
+
+  await page.goto("/about");
+  await page.goBack();
+  expect(await expectCategoryCardsReady(page)).toEqual(initialGeometry);
+  await page.goForward();
+  await page.goBack();
+  expect(await expectCategoryCardsReady(page)).toEqual(initialGeometry);
+
+  await page.goto("/encounters");
+  await page.locator(".site-header").getByRole("link", { name: "What the UFO?! home" }).click();
+  expect(await expectCategoryCardsReady(page)).toEqual(initialGeometry);
 });
 
 test("@hero @mobile encounters map renders responsively with a provider-failure fallback", async ({ browser, page }) => {

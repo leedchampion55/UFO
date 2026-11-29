@@ -86,7 +86,9 @@ export default async function Home() {
           <div className="unknown-grid">
             {unknowns.map(([title, slug, copy, image], index) => (
               <Link href={`/encounters?category=${slug}`} className="unknown-tile" key={title}>
-                <Image src={image} alt={`Illustrative atmospheric scene for ${title}; not encounter evidence`} fill sizes="(max-width: 700px) 100vw, 50vw" />
+                {/* These small WebP illustrations use class-based geometry because the strict CSP intentionally blocks inline styles. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={image} alt={`Illustrative atmospheric scene for ${title}; not encounter evidence`} width="768" height="512" loading="lazy" decoding="async" />
                 <span className="unknown-index">0{index + 1}</span>
                 <div><h3>{title}</h3><p>{copy}</p><span>Browse files</span></div>
               </Link>

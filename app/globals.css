@@ -548,9 +548,9 @@ h3 { font-size: clamp(1.65rem, 2.5vw, 2.25rem); }
 .ink-link { display: inline-block; margin-top: .8rem; color: var(--ink); font-weight: 900; text-transform: uppercase; letter-spacing: .07em; border-bottom: 3px solid var(--ink); }
 .unknown-section { background: #071118; }
 .unknown-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .8rem; }
-.unknown-tile { position: relative; min-height: 390px; display: flex; align-items: end; overflow: hidden; border: 1px solid var(--line); }
-.unknown-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(5,13,19,.98), rgba(5,13,19,.08) 78%); transition: background .3s; }
-.unknown-tile img { object-fit: cover; filter: saturate(.68) contrast(1.08); transition: transform .7s, filter .4s; }
+.unknown-tile { position: relative; isolation: isolate; min-height: 390px; display: flex; align-items: end; overflow: hidden; border: 1px solid var(--line); background: var(--midnight-deep); }
+.unknown-tile::after { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(0deg, rgba(5,13,19,.98), rgba(5,13,19,.08) 78%); transition: background .3s; pointer-events: none; }
+.unknown-tile img { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; max-width: none; height: 100%; object-fit: cover; filter: saturate(.68) contrast(1.08); transition: transform .7s, filter .4s; }
 .unknown-tile:hover img { transform: scale(1.04); filter: saturate(1) contrast(1.05); }
 .unknown-tile > div { position: relative; z-index: 2; padding: 2rem; max-width: 530px; }
 .unknown-tile h3 { margin-bottom: .6rem; font-size: 2.5rem; }

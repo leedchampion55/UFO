@@ -124,6 +124,52 @@ test("public preview exposes only read-only public content without gateway crede
   await administratorContext.close();
 });
 
+test("public preview category cards fill their bounds on desktop Chromium and mobile WebKit", async ({ page }) => {
+  const challenges: string[] = [];
+  page.on("response", (response) => {
+    if (response.headers()["www-authenticate"]) challenges.push(new URL(response.url()).pathname);
+  });
+  await page.goto("/");
+  const cards = page.locator(".unknown-tile");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.getByText("Browse files", { exact: true })).toHaveCount(4);
+  const verifyGeometry = () => cards.evaluateAll((elements) => elements.map((card) => {
+    const image = card.querySelector("img")!;
+    const content = card.querySelector(":scope > div")!;
+    const cardBox = card.getBoundingClientRect();
+    const imageBox = image.getBoundingClientRect();
+    const contentBox = content.getBoundingClientRect();
+    return {
+      widthDifference: Math.abs(cardBox.width - imageBox.width),
+      heightDifference: Math.abs(cardBox.height - imageBox.height),
+      leftDifference: Math.abs(cardBox.left - imageBox.left),
+      topDifference: Math.abs(cardBox.top - imageBox.top),
+      contentInsideCard: contentBox.bottom <= cardBox.bottom + 1,
+      imagePosition: getComputedStyle(image).position,
+      imageZIndex: getComputedStyle(image).zIndex,
+      overlayZIndex: getComputedStyle(card, "::after").zIndex,
+      contentZIndex: getComputedStyle(content).zIndex,
+      inlineStyle: image.hasAttribute("style"),
+    };
+  }));
+  for (const geometry of await verifyGeometry()) {
+    expect(geometry.widthDifference).toBeLessThan(3);
+    expect(geometry.heightDifference).toBeLessThan(3);
+    expect(geometry.leftDifference).toBeLessThan(2);
+    expect(geometry.topDifference).toBeLessThan(2);
+    expect(geometry.contentInsideCard).toBe(true);
+    expect(geometry.imagePosition).toBe("absolute");
+    expect(geometry.imageZIndex).toBe("0");
+    expect(geometry.overlayZIndex).toBe("1");
+    expect(geometry.contentZIndex).toBe("2");
+    expect(geometry.inlineStyle).toBe(false);
+  }
+  await page.reload();
+  await expect(cards.getByText("Browse files", { exact: true })).toHaveCount(4);
+  expect((await verifyGeometry()).every((geometry) => geometry.contentInsideCard && !geometry.inlineStyle)).toBe(true);
+  expect(challenges).toEqual([]);
+});
+
 test("empty public map retains the interactive Cornwall view and accessible alternative", async ({ page }) => {
   const challenges: string[] = [];
   page.on("response", (response) => {
