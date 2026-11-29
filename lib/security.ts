@@ -63,10 +63,10 @@ function maybeCleanupRateLimits() {
 
 export function safeErrorResponse(error: unknown) {
   const code = error instanceof Error ? error.message : "UNKNOWN";
-  if (code === "RATE_LIMITED") return Response.json({ error: "Too many transmissions. Please wait and try again." }, { status: 429 });
+  if (code === "RATE_LIMITED") return Response.json({ error: "Too many requests. Please wait a little and try again." }, { status: 429 });
   if (code === "INVALID_ORIGIN") return Response.json({ error: "This request could not be verified." }, { status: 403 });
   if (code === "UPLOAD_BUSY") return Response.json({ error: "Image processing is busy. Please wait and try again." }, { status: 503, headers: { "Retry-After": "30" } });
   if (code === "UPLOAD_TOTAL_SIZE") return Response.json({ error: "The complete upload must be 50 MB or smaller." }, { status: 413 });
   console.error("Request failed", { code });
-  return Response.json({ error: "Something interrupted the transmission. Please try again." }, { status: 500 });
+  return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
 }

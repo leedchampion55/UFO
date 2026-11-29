@@ -14,7 +14,7 @@ export function Footer() {
       <div className="container footer-grid">
         <div className="footer-brand">
           <BrandMark />
-          <p>A curious corner of the internet for strange Cornish encounters, unexplained stories and open-minded discussion.</p>
+          <p>Unusual Cornish stories, thoughtful discussion and room to make up your own mind.</p>
         </div>
         {groups.map((group) => (
           <div key={group.title}>

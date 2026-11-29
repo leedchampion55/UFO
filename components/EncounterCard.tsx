@@ -24,7 +24,7 @@ export function EncounterCard({ encounter }: { encounter: EncounterCardData }) {
         <h3><Link href={`/encounters/${encounter.slug}`}>{encounter.title}</Link></h3>
         <div className="card-meta"><span>{encounter.location || "Location withheld"}</span><span>{encounter.date || "Date not supplied"}</span></div>
         {encounter.summary && <p>{encounter.summary}</p>}
-        <Link href={`/encounters/${encounter.slug}`} className="text-link">Open case file</Link>
+        <Link href={`/encounters/${encounter.slug}`} className="text-link">Read the story</Link>
       </div>
     </article>
   );

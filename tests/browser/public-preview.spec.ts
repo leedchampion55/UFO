@@ -53,7 +53,7 @@ test("public preview exposes only read-only public content without gateway crede
   await expect(page.getByText("Synthetic unpublished map record")).toHaveCount(0);
   await expect(page.getByText("PRIVATE_FIXTURE_SUMMARY_MUST_NOT_LEAK")).toHaveCount(0);
   await page.getByRole("button", { name: "Strange Creatures" }).click();
-  await expect(page.getByRole("heading", { name: "No approved markers in this category" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing mapped in this category" })).toBeVisible();
   await page.getByRole("button", { name: "All", exact: true }).click();
   await page.getByRole("button", { name: "Show on map" }).first().click();
   await expect(page.locator(".map-preview")).toBeVisible();
@@ -142,11 +142,11 @@ test("empty public map retains the interactive Cornwall view and accessible alte
     await expect(page.locator(".maplibregl-ctrl-zoom-in")).toBeVisible();
     await expect(page.locator(".maplibregl-ctrl-attrib")).toBeVisible();
     await expect(page.getByText("No sightings plotted yet. The map is ready for its first report.", { exact: true })).toBeVisible();
-    await expect(page.getByText("0 approved encounters", { exact: true })).toBeVisible();
+    await expect(page.getByText("0 mapped encounters", { exact: true })).toBeVisible();
     await expect(page.locator(".map-list-grid article")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "No sightings plotted yet" })).toBeVisible();
     await page.getByRole("button", { name: "Ghosts & Hauntings" }).click();
-    await expect(page.getByText("0 approved encounters", { exact: true })).toBeVisible();
+    await expect(page.getByText("0 mapped encounters", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Reset View" }).click();
     expect(challenges).toEqual([]);
   } finally {

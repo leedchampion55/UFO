@@ -6,17 +6,17 @@ import { getPublicMapEncounters } from "@/lib/public-map";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "The Encounters Map",
-  description: "Explore approved, deliberately generalised locations for strange encounters across Cornwall and the Isles of Scilly.",
+  description: "Explore approximate locations for published encounters across Cornwall and the Isles of Scilly.",
 };
 
 export default async function MapPage() {
   const encounters = await getPublicMapEncounters();
   return <>
-    <PageHero eyebrow="Signals across the Duchy" title="The Encounters Map" copy="Explore published case files by their deliberately approximate Cornish locations. Markers identify a general area—not a witness’s exact position." />
+    <PageHero eyebrow="Across Cornwall and Scilly" title="The Encounters Map" copy="See where people have reported something out of the ordinary. Every marker shows a general area, never a witness’s exact position." />
     <main className="map-page">
       <div className="container">
         <EncounterMap encounters={encounters} />
-        <aside className="map-privacy-note"><strong>Privacy by design</strong><p>Map points are selected by an administrator for public display and intentionally generalised. They are never extracted from private contact details, photographs or hidden GPS metadata.</p></aside>
+        <aside className="map-privacy-note"><strong>Approximate on purpose</strong><p>Locations are chosen for public display and deliberately generalised—we’re curious, not nosy. They never come from private contact details, photographs or hidden GPS metadata.</p></aside>
       </div>
     </main>
   </>;

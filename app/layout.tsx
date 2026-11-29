@@ -17,7 +17,7 @@ import { isStagingPublicPreview } from "@/lib/public-preview";
 
 export const metadata: Metadata = {
   title: { default: "What the UFO?! | Strange Encounters of the Cornish Kind", template: "%s | What the UFO?!" },
-  description: "A curious Cornish community for UFO sightings, paranormal experiences, unexplained encounters and strange stories.",
+  description: "Unusual Cornish stories, unexplained encounters and thoughtful discussion for believers, sceptics and everyone in between.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   openGraph: { title: "What the UFO?!", description: "Strange Encounters of the Cornish Kind", images: ["/reference-artwork.png"] },
 };

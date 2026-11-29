@@ -27,9 +27,9 @@ export async function EncounterComments({ encounterId, slug, page = 1, reported 
   const returnTo = `/encounters/${slug}`;
 
   return <section className="section encounter-comments"><div className="container narrow">
-    <p className="eyebrow">Open case discussion</p><h2>Community comments</h2>
-    <p>Keep replies curious, kind and mindful of the contributor’s privacy.</p>
-    {reported && <p className="community-alert">Report received for moderator review.</p>}
+    <p className="eyebrow">Talk about this encounter</p><h2>Community comments</h2>
+    <p>Question the explanation if you like. Just be kind to the person who shared the experience, and mind their privacy.</p>
+    {reported && <p className="community-alert">Thanks. A moderator will review the report.</p>}
     {comments.length ? <div className="comment-list">{comments.map((comment) => <article className="comment-card" key={comment.id}>
       <CommentAuthor profile={comment.author} /><div>
         <p className="post-label">{comment.createdAt.toLocaleString("en-GB")}{comment.editedAt && " · edited"}</p><p>{comment.body}</p>
@@ -44,7 +44,7 @@ export async function EncounterComments({ encounterId, slug, page = 1, reported 
         </article>)}</div>
         {canPost && <EncounterCommentForm encounterId={encounterId} parentId={comment.id} />}
       </div>
-    </article>)}</div> : <p className="empty-inline">No comments yet. Start the first thoughtful conversation.</p>}
+    </article>)}</div> : <p className="empty-inline">No comments yet. There’s room for the first thoughtful take.</p>}
     {pages > 1 && <nav className="pagination">{page > 1 && <Link href={`${returnTo}?comments=${page - 1}`}>Previous</Link>}<span>Page {page} of {pages}</span>{page < pages && <Link href={`${returnTo}?comments=${page + 1}`}>Next</Link>}</nav>}
     <PostingPrompt state={state}><EncounterCommentForm encounterId={encounterId} /></PostingPrompt>
   </div></section>;

@@ -85,8 +85,8 @@ export async function POST(request: Request) {
       caseReference: encounter.caseReference,
       removalToken,
       message: failedUploads
-        ? "Transmission received. Your story is safe, but one or more photographs could not be stored and will need review."
-        : "Transmission received. Matt will take a look before we release it to the Earthlings.",
+        ? "Your encounter has been received, but one or more photographs could not be stored and will need review."
+        : "Thanks for sharing your encounter. Matt will read it before anything is published.",
     }, { status: 201 });
   } catch (error) {
     return safeErrorResponse(error);

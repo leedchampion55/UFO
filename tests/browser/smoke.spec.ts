@@ -112,7 +112,7 @@ test("@hero @mobile encounters map renders responsively with a provider-failure 
   failTiles = true;
   await transientPage.locator(".maplibregl-ctrl-zoom-in").click({ clickCount: 3 });
   await expect.poll(() => failedTileCount).toBeGreaterThan(0);
-  await expect(transientPage.getByText("The map signal has faded.")).toHaveCount(0);
+  await expect(transientPage.getByText("The map hasn’t loaded.")).toHaveCount(0);
   await expect(transientPage.locator(".encounters-map")).not.toHaveAttribute("data-map-state", "failed");
   await transientContext.close();
 
@@ -121,11 +121,11 @@ test("@hero @mobile encounters map renders responsively with a provider-failure 
   await failedContext.route("https://tiles.openfreemap.org/**", (route) => providerUnavailable ? route.abort("failed") : route.continue());
   const failedPage = await failedContext.newPage();
   await failedPage.goto("/map");
-  await expect(failedPage.getByText("The map signal has faded.")).toBeVisible();
+  await expect(failedPage.getByText("The map hasn’t loaded.")).toBeVisible();
   await expect(failedPage.locator(".map-list-grid article")).toHaveCount(2);
-  await expect(failedPage.getByRole("link", { name: "Open the encounter archive" })).toBeVisible();
+  await expect(failedPage.getByRole("link", { name: "Browse the encounter archive" })).toBeVisible();
   providerUnavailable = false;
-  await failedPage.getByRole("button", { name: "Retry the map" }).click();
+  await failedPage.getByRole("button", { name: "Try the map again" }).click();
   await expect(failedPage.locator('.encounters-map[data-map-state="ready"]')).toBeVisible();
   await failedContext.close();
 });
@@ -186,8 +186,8 @@ test.describe.serial("production journey smoke tests", () => {
     await page.getByLabel("Tell us what you experienced").fill("A wholly fictional browser smoke-test account of strange lights above the Cornish coast, written only to validate the anonymous submission and private evidence workflow.");
     await page.getByLabel("Up to five optional photographs").setInputFiles({ name: "synthetic.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64") });
     await page.getByLabel(/I confirm this is my account/).check();
-    await page.getByRole("button", { name: "Send to Mission Control" }).click();
-    await expect(page.getByText("Transmission received", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Send your encounter" }).click();
+    await expect(page.getByText("Encounter received", { exact: true })).toBeVisible();
     const encounter = await pool.query<{ id: string; status: string; mediaId: string }>('SELECT e.id, e.status, m.id AS "mediaId" FROM "Encounter" e JOIN "EncounterMedia" m ON m."encounterId" = e.id WHERE e.title = $1', [encounterTitle]);
     encounterId = encounter.rows[0]!.id; mediaId = encounter.rows[0]!.mediaId;
     expect(encounter.rows[0]!.status).toBe("PENDING");
@@ -220,7 +220,7 @@ test.describe.serial("production journey smoke tests", () => {
     await page.getByLabel("Public username").fill(`browser_${marker.slice(0, 8)}`);
     await page.getByLabel("Password").fill(memberPassword);
     await page.getByRole("button", { name: "Create free account" }).click();
-    await expect(page.getByRole("heading", { name: "Check your signal" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
     const mailRoot = process.env.DEV_MAIL_ROOT!;
     const messages = await Promise.all((await readdir(mailRoot)).filter((file) => file.endsWith(".json")).map(async (file) => JSON.parse(await readFile(path.join(mailRoot, file), "utf8")) as { to: string; kind: string; actionUrl?: string }));
     const message = messages.find((email) => email.to === memberEmail && email.kind === "EMAIL_VERIFICATION");
@@ -236,7 +236,7 @@ test.describe.serial("production journey smoke tests", () => {
     await expect(page.getByRole("link", { name: "My account" })).toBeVisible();
     await page.goto("/mothership/new");
     await page.getByLabel("Title").fill(`Browser discussion ${marker.slice(0, 8)}`);
-    await page.getByLabel("Discussion").fill("A fictional browser smoke-test discussion that validates the complete member publishing journey without contacting external services.");
+    await page.getByLabel("What’s on your mind?").fill("A fictional browser smoke-test discussion that validates the complete member publishing journey without contacting external services.");
     await page.getByRole("button", { name: "Publish discussion" }).click();
     await expect(page).toHaveURL(/\/mothership\//);
     await expect(page.getByText(/fictional browser smoke-test discussion/i)).toBeVisible();

@@ -5,9 +5,9 @@ import { isStagingPublicPreview } from "@/lib/public-preview";
 export type PostingState = { signedIn: boolean; verified: boolean; suspended: boolean; publicPreview?: boolean; ownProfileId?: string };
 
 export function PostingPrompt({ state, children }: { state: PostingState; children: React.ReactNode }) {
-  if (state.publicPreview) return <div className="reply-preview"><h2>Read-only preview</h2><p>Registration, comments and replies are paused while this preview is open.</p></div>;
-  if (!state.signedIn) return <div className="reply-preview"><h2>Join the conversation</h2><p>Create a free account or sign in to participate.</p><div><Link className="button" href="/register" prefetch={false}>Join The Mothership</Link><Link className="text-link" href="/sign-in" prefetch={false}>Sign in</Link></div></div>;
-  if (!state.verified) return <div className="reply-preview"><h2>Verification required</h2><p>Verify your email before posting.</p><Link className="button" href="/account" prefetch={false}>Open account settings</Link></div>;
+  if (state.publicPreview) return <div className="reply-preview"><h2>Read-only preview</h2><p>You’re welcome to read. Registration, comments and replies are paused for now.</p></div>;
+  if (!state.signedIn) return <div className="reply-preview"><h2>Join the conversation</h2><p>Create a free account or sign in when you’re ready to have your say.</p><div><Link className="button" href="/register" prefetch={false}>Create an account</Link><Link className="text-link" href="/sign-in" prefetch={false}>Sign in</Link></div></div>;
+  if (!state.verified) return <div className="reply-preview"><h2>One quick step</h2><p>Verify your email before posting.</p><Link className="button" href="/account" prefetch={false}>Open account settings</Link></div>;
   if (state.suspended) return <div className="reply-preview"><h2>Posting suspended</h2><p>Your account can read public conversations but cannot post.</p></div>;
   return <>{children}</>;
 }

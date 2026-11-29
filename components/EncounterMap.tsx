@@ -111,7 +111,7 @@ export function EncounterMap({ encounters }: { encounters: PublicMapEncounter[] 
   return <>
     <section className="map-panel" aria-labelledby="map-filter-heading">
       <div className="map-toolbar">
-        <div><p className="eyebrow" id="map-filter-heading">Plot the unexplained</p><p>{filtered.length} approved {filtered.length === 1 ? "encounter" : "encounters"}</p></div>
+        <div><p className="eyebrow" id="map-filter-heading">Browse by category</p><p>{filtered.length} mapped {filtered.length === 1 ? "encounter" : "encounters"}</p></div>
         <div className="map-filters" role="group" aria-label="Filter map by encounter category">
           <button type="button" className={category === "all" ? "active" : ""} onClick={() => setCategory("all")}>All</button>
           {Object.entries(MAP_CATEGORIES).map(([slug, item]) => <button type="button" className={category === slug ? "active" : ""} onClick={() => setCategory(slug)} key={slug}><span style={{ "--marker-colour": item.colour } as React.CSSProperties} aria-hidden="true">{item.symbol}</span>{item.label}</button>)}
@@ -119,9 +119,9 @@ export function EncounterMap({ encounters }: { encounters: PublicMapEncounter[] 
       </div>
       <div className="map-stage">
         <div ref={containerRef} className="encounters-map" role="application" aria-label="Interactive map of published Cornwall encounters" data-map-state={mapState} />
-        {mapState === "loading" && <div className="map-message" role="status">Tuning the map receiver…</div>}
-        {mapState === "degraded" && <div className="map-resource-notice" role="status"><span>Some map details could not be received.</span><button type="button" onClick={() => setMapAttempt((attempt) => attempt + 1)}>Retry map</button></div>}
-        {mapState === "failed" && <div className="map-message map-error" role="alert"><strong>The map signal has faded.</strong><p>The approved encounters remain available in the accessible list and archive below.</p><div className="map-error-actions"><button type="button" className="button button-outline" onClick={() => setMapAttempt((attempt) => attempt + 1)}>Retry the map</button><Link href="/encounters" className="text-link">Open the encounter archive</Link></div></div>}
+        {mapState === "loading" && <div className="map-message" role="status">Loading the map…</div>}
+        {mapState === "degraded" && <div className="map-resource-notice" role="status"><span>A few map details haven’t loaded.</span><button type="button" onClick={() => setMapAttempt((attempt) => attempt + 1)}>Try again</button></div>}
+        {mapState === "failed" && <div className="map-message map-error" role="alert"><strong>The map hasn’t loaded.</strong><p>You can still browse every mapped encounter in the list and archive below.</p><div className="map-error-actions"><button type="button" className="button button-outline" onClick={() => setMapAttempt((attempt) => attempt + 1)}>Try the map again</button><Link href="/encounters" className="text-link">Browse the encounter archive</Link></div></div>}
         {mapState === "ready" && encounters.length === 0 && <p className="map-zero-notice" role="status">No sightings plotted yet. The map is ready for its first report.</p>}
         <button type="button" className="map-reset" onClick={resetMap}>Reset View</button>
         {visibleSelected && <article className="map-preview" aria-live="polite">
@@ -135,11 +135,11 @@ export function EncounterMap({ encounters }: { encounters: PublicMapEncounter[] 
       </div>
     </section>
     <section className="map-list" aria-labelledby="map-list-heading">
-      <div className="map-list-heading"><div><p className="eyebrow">Accessible case list</p><h2 id="map-list-heading">Encounters on this map</h2></div><p>Every point is deliberately generalised and approved for public display.</p></div>
+      <div className="map-list-heading"><div><p className="eyebrow">Prefer a list?</p><h2 id="map-list-heading">Encounters on this map</h2></div><p>Every location is deliberately generalised and approved for public display.</p></div>
       {filtered.length ? <div className="map-list-grid">{filtered.map((encounter) => <article key={encounter.slug}>
         <span className="map-list-symbol" style={{ "--marker-colour": categoryMapStyle(encounter.categorySlug).colour } as React.CSSProperties} aria-hidden="true">{categoryMapStyle(encounter.categorySlug).symbol}</span>
-        <div><p className="card-category">{encounter.category}</p><h3>{encounter.title}</h3><p>{encounter.locationLabel}{encounter.date ? ` · ${encounter.date}` : ""}</p><button type="button" onClick={() => focusEncounter(encounter)}>Show on map</button><Link href={`/encounters/${encounter.slug}`}>Read case file</Link></div>
-      </article>)}</div> : <div className="empty-state compact"><span aria-hidden="true">◎</span><h3>{encounters.length === 0 ? "No sightings plotted yet" : "No approved markers in this category"}</h3><p>{encounters.length === 0 ? "The Cornwall map is ready for its first approved report. Published stories remain available in the encounter archive." : "Try another category or browse the complete encounter archive."}</p><Link className="button button-outline" href="/encounters">Browse encounters</Link></div>}
+        <div><p className="card-category">{encounter.category}</p><h3>{encounter.title}</h3><p>{encounter.locationLabel}{encounter.date ? ` · ${encounter.date}` : ""}</p><button type="button" onClick={() => focusEncounter(encounter)}>Show on map</button><Link href={`/encounters/${encounter.slug}`}>Read the story</Link></div>
+      </article>)}</div> : <div className="empty-state compact"><span aria-hidden="true">◎</span><h3>{encounters.length === 0 ? "No sightings plotted yet" : "Nothing mapped in this category"}</h3><p>{encounters.length === 0 ? "The map is ready for its first approved report. In the meantime, the encounter archive is still worth a look." : "Try another category or browse the full encounter archive."}</p><Link className="button button-outline" href="/encounters">Browse encounters</Link></div>}
     </section>
   </>;
 }
