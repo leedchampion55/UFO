@@ -2,12 +2,14 @@ import Link from "next/link";
 import { EncounterCommentForm, OwnerControls, PostingPrompt, ReportForm } from "./CommunityForms";
 import { getMemberSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isStagingPublicPreview } from "@/lib/public-preview";
 
 const pageSize = 15;
 type CommentProfile = { username: string; displayName: string | null };
 
 export async function EncounterComments({ encounterId, slug, page = 1, reported = false }: { encounterId: string; slug: string; page?: number; reported?: boolean }) {
-  const member = await getMemberSession();
+  const publicPreview = isStagingPublicPreview();
+  const member = publicPreview ? null : await getMemberSession();
   const where = { encounterId, parentId: null, deletedAt: null };
   const [total, comments] = await Promise.all([
     prisma.encounterComment.count({ where }),
@@ -19,7 +21,7 @@ export async function EncounterComments({ encounterId, slug, page = 1, reported 
       take: pageSize,
     }),
   ]);
-  const state = { signedIn: Boolean(member), verified: Boolean(member?.verified), suspended: Boolean(member?.suspended), ownProfileId: member?.profile.id };
+  const state = { signedIn: Boolean(member), verified: Boolean(member?.verified), suspended: Boolean(member?.suspended), publicPreview, ownProfileId: member?.profile.id };
   const canPost = state.signedIn && state.verified && !state.suspended;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const returnTo = `/encounters/${slug}`;

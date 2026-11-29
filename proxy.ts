@@ -3,12 +3,32 @@ import { isStagingGatewayException, isStagingPublicPreviewRequest, stagingGatewa
 
 const STAGING_ROBOTS = "noindex, nofollow, noarchive";
 
-function stagingBlockedResponse(configurationState: "invalid" | "enabled") {
+function shouldIssueBasicChallenge(request: NextRequest, publicPreviewEnabled: boolean) {
+  // Fully protected staging deliberately uses the browser's Basic-auth flow for
+  // every resource. Public preview is the only mode where background denials
+  // must stay silent to avoid native credential prompts while browsing.
+  if (!publicPreviewEnabled) return true;
+  const pathname = request.nextUrl.pathname;
+  if (request.method !== "GET" || isPrefetch(request)) return false;
+  if (pathname.startsWith("/api/") || pathname.startsWith("/_next/")) return false;
+  if (request.headers.get("rsc") === "1" || request.headers.has("next-router-state-tree")) return false;
+
+  const fetchMode = request.headers.get("sec-fetch-mode");
+  const fetchDestination = request.headers.get("sec-fetch-dest");
+  const accept = request.headers.get("accept");
+  if (fetchMode && fetchMode !== "navigate") return false;
+  if (fetchDestination && fetchDestination !== "document") return false;
+  if (accept && !accept.toLowerCase().includes("text/html")) return false;
+
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
+function stagingBlockedResponse(configurationState: "invalid" | "enabled", issueBasicChallenge = false) {
   const response = new NextResponse(configurationState === "invalid" ? "Staging access is unavailable." : "Staging authentication required.", {
     status: configurationState === "invalid" ? 503 : 401,
     headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": STAGING_ROBOTS },
   });
-  if (configurationState === "enabled") response.headers.set("WWW-Authenticate", 'Basic realm="What the UFO staging", charset="UTF-8"');
+  if (configurationState === "enabled" && issueBasicChallenge) response.headers.set("WWW-Authenticate", 'Basic realm="What the UFO staging", charset="UTF-8"');
   return response;
 }
 
@@ -34,7 +54,9 @@ export function proxy(request: NextRequest) {
     const publicPreviewAllowed = gateway.state === "enabled"
       && gateway.publicPreviewEnabled
       && isStagingPublicPreviewRequest(request.method, request.nextUrl.pathname);
-    if (!gatewayAuthenticated && !publicPreviewAllowed) return stagingBlockedResponse("enabled");
+    if (!gatewayAuthenticated && !publicPreviewAllowed) {
+      return stagingBlockedResponse("enabled", shouldIssueBasicChallenge(request, gateway.publicPreviewEnabled));
+    }
   }
 
   if (!needsContentSecurityPolicy(request)) {

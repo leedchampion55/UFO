@@ -91,7 +91,6 @@ export function isStagingPublicPreviewRequest(method: string, rawPathname: strin
   if (PUBLIC_PREVIEW_PAGES.has(pathname) || PUBLIC_PREVIEW_ASSETS.has(pathname)) return true;
   if (pathname.startsWith("/_next/static/") && !pathname.includes("..") && !pathname.includes("\\") && !/%2f|%5c/i.test(pathname)) return true;
   if (pathname === "/_next/image") return true;
-  if (pathname === "/api/auth/get-session") return true;
   if (isSingleSafeSegment(pathname, "/api/media/")) return true;
   if (isSingleSafeSegment(pathname, "/encounters/")) return true;
   if (isSingleSafeSegment(pathname, "/members/")) return true;

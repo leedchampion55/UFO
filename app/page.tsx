@@ -4,6 +4,7 @@ import { EncounterCard } from "@/components/EncounterCard";
 import { SectionHeading } from "@/components/SectionHeading";
 import { prisma } from "@/lib/prisma";
 import { encounterCardData } from "@/lib/public-encounters";
+import { isStagingPublicPreview } from "@/lib/public-preview";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,7 @@ const unknowns = [
 ] as const;
 
 export default async function Home() {
+  const publicPreview = isStagingPublicPreview();
   const latest = await prisma.encounter.findMany({ where: { status: "PUBLISHED", publishedAt: { not: null }, founderFile: false, deletedAt: null }, include: { category: true }, orderBy: [{ featured: "desc" }, { publishedAt: "desc" }], take: 3 });
   const discussions = await prisma.discussion.findMany({ where: { deletedAt: null }, include: { category: true, _count: { select: { replies: { where: { deletedAt: null } } } } }, orderBy: [{ pinned: "desc" }, { lastActivityAt: "desc" }], take: 3 });
   return (
@@ -38,7 +40,7 @@ export default async function Home() {
           <h1 id="home-hero-title">Have you seen something you can’t explain?</h1>
           <p>From strange lights over the Cornish coast to things that go bump in the night, this is your place to share experiences, explore the unexplained and decide for yourself.</p>
           <div className="hero-actions">
-            <Link href="/report" className="button">Share your encounter</Link>
+            {publicPreview ? <span className="button preview-disabled" aria-disabled="true">Submissions paused</span> : <Link href="/report" className="button" prefetch={false}>Share your encounter</Link>}
             <Link href="/encounters" className="button button-outline">Explore the files</Link>
           </div>
         </div>
@@ -47,7 +49,7 @@ export default async function Home() {
       <section className="section latest-section">
         <div className="container">
           <SectionHeading eyebrow="Fresh from the casebook" title="Latest encounters" copy="Approved community reports, published only after Matt has reviewed them." action={<Link className="text-link" href="/encounters">View all encounters</Link>} />
-          {latest.length ? <div className="encounter-grid">{latest.map((encounter) => <EncounterCard key={encounter.slug} encounter={encounterCardData(encounter)} />)}</div> : <div className="empty-state"><span aria-hidden="true">◌</span><h3>No encounters in the archive yet</h3><p>Be the first to share something strange.</p><Link className="button" href="/report">Share an encounter</Link></div>}
+          {latest.length ? <div className="encounter-grid">{latest.map((encounter) => <EncounterCard key={encounter.slug} encounter={encounterCardData(encounter)} />)}</div> : <div className="empty-state"><span aria-hidden="true">◌</span><h3>No encounters in the archive yet</h3><p>{publicPreview ? "Encounter submissions are paused while this preview is open." : "Be the first to share something strange."}</p>{publicPreview ? <span className="button preview-disabled" aria-disabled="true">Submissions paused</span> : <Link className="button" href="/report" prefetch={false}>Share an encounter</Link>}</div>}
         </div>
       </section>
 
@@ -94,7 +96,7 @@ export default async function Home() {
             <p>A discussion space for thoughtful theories, local knowledge and the occasional spirited debate. Reading is open to all; posting requires a verified member account.</p>
             <Link className="button button-outline" href="/mothership">Enter the community</Link>
           </div>
-          <div className="topic-stack">{discussions.length ? discussions.map((topic) => <Link href={`/mothership/${topic.slug}`} className="topic-row" key={topic.slug}><i className="topic-icon" aria-hidden="true">{topic.category.icon}</i><div><span>{topic.category.name}</span><h3>{topic.title}</h3></div><p>{topic._count.replies}<small>replies</small></p></Link>) : <div className="empty-state compact"><h3>No community transmissions yet</h3><p>Verified members can start the first discussion.</p><Link className="button button-small" href="/mothership/new">Start a discussion</Link></div>}</div>
+          <div className="topic-stack">{discussions.length ? discussions.map((topic) => <Link href={`/mothership/${topic.slug}`} className="topic-row" key={topic.slug}><i className="topic-icon" aria-hidden="true">{topic.category.icon}</i><div><span>{topic.category.name}</span><h3>{topic.title}</h3></div><p>{topic._count.replies}<small>replies</small></p></Link>) : <div className="empty-state compact"><h3>No community transmissions yet</h3><p>{publicPreview ? "Community posting is paused during this read-only preview." : "Verified members can start the first discussion."}</p>{publicPreview ? <span className="button button-small preview-disabled" aria-disabled="true">Posting paused</span> : <Link className="button button-small" href="/mothership/new" prefetch={false}>Start a discussion</Link>}</div>}</div>
         </div>
       </section>
 
@@ -104,7 +106,7 @@ export default async function Home() {
           <p className="marker">No ridicule. Just curiosity.</p>
           <h2>Got a story nobody believes?</h2>
           <p>We’d love to hear it. No ridicule, just curiosity.</p>
-          <Link className="button" href="/report">Beam it in</Link>
+          {publicPreview ? <span className="button preview-disabled" aria-disabled="true">Submissions paused</span> : <Link className="button" href="/report" prefetch={false}>Beam it in</Link>}
         </div>
       </section>
     </main>

@@ -99,7 +99,6 @@ describe("Phase 4S.1 staging hardening", { concurrency: false }, () => {
         "/reference-artwork.png",
         "/favicon.ico",
         "/manifest.webmanifest",
-        "/api/auth/get-session",
         "/api/media/published-media-id",
       ]) {
         const response = proxy(new NextRequest(`https://staging.ufo.test${pathname}`));
@@ -126,6 +125,7 @@ describe("Phase 4S.1 staging hardening", { concurrency: false }, () => {
         "/api/encounters",
         "/api/removal-requests",
         "/api/auth/sign-in",
+        "/api/auth/get-session",
         "/api/media/private/id",
         "/mothership/%6eew",
         "/_next/static/../admin",
@@ -143,6 +143,39 @@ describe("Phase 4S.1 staging hardening", { concurrency: false }, () => {
 
       const authorization = `Basic ${Buffer.from("operator:a-unique-staging-password-that-is-long").toString("base64")}`;
       assert.equal(proxy(new NextRequest("https://staging.ufo.test/admin", { headers: { authorization } })).status, 200);
+    });
+  });
+
+  it("challenges deliberate administrator navigation without challenging background denials", async () => {
+    await withGatewayEnvironment(previewStaging, () => {
+      const prefetch = proxy(new NextRequest("https://staging.ufo.test/report", { headers: { accept: "text/x-component", purpose: "prefetch", "next-router-prefetch": "1" } }));
+      assert.equal(prefetch.status, 401);
+      assert.equal(prefetch.headers.get("www-authenticate"), null);
+
+      const rsc = proxy(new NextRequest("https://staging.ufo.test/register", { headers: { accept: "text/x-component", rsc: "1", "sec-fetch-mode": "cors" } }));
+      assert.equal(rsc.status, 401);
+      assert.equal(rsc.headers.get("www-authenticate"), null);
+
+      const backgroundApi = proxy(new NextRequest("https://staging.ufo.test/api/auth/sign-in", { headers: { accept: "application/json", "sec-fetch-mode": "cors" } }));
+      assert.equal(backgroundApi.status, 401);
+      assert.equal(backgroundApi.headers.get("www-authenticate"), null);
+
+      const unavailablePreviewPage = proxy(new NextRequest("https://staging.ufo.test/report", { headers: { accept: "text/html", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" } }));
+      assert.equal(unavailablePreviewPage.status, 401);
+      assert.equal(unavailablePreviewPage.headers.get("www-authenticate"), null);
+
+      const administratorNavigation = proxy(new NextRequest("https://staging.ufo.test/admin", { headers: { accept: "text/html", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" } }));
+      assert.equal(administratorNavigation.status, 401);
+      assert.match(administratorNavigation.headers.get("www-authenticate") ?? "", /^Basic /);
+    });
+
+    await withGatewayEnvironment(protectedStaging, () => {
+      const fullSiteNavigation = proxy(new NextRequest("https://staging.ufo.test/", { headers: { accept: "text/html", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" } }));
+      assert.equal(fullSiteNavigation.status, 401);
+      assert.match(fullSiteNavigation.headers.get("www-authenticate") ?? "", /^Basic /);
+      const fullSitePrefetch = proxy(new NextRequest("https://staging.ufo.test/about", { headers: { purpose: "prefetch", "next-router-prefetch": "1" } }));
+      assert.equal(fullSitePrefetch.status, 401);
+      assert.match(fullSitePrefetch.headers.get("www-authenticate") ?? "", /^Basic /);
     });
   });
 

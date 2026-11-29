@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { PageHero } from "./PageHero";
+import { isStagingPublicPreview } from "@/lib/public-preview";
 
 export function LegalPlaceholder({ type }: { type: "Privacy" | "Terms" }) {
+  const publicPreview = isStagingPublicPreview();
   return (
     <>
       <PageHero eyebrow="Pre-launch draft" title={type} copy={`This ${type.toLowerCase()} page describes the Phase 2 prototype and still requires legal review before launch.`} />
@@ -18,7 +20,7 @@ export function LegalPlaceholder({ type }: { type: "Privacy" | "Terms" }) {
             <li>Acceptable use, intellectual property, disclaimers and service availability.</li>
           </ul>
           <p>Phase 2 stores encounter details, optional contact information and private uploads for editorial review. Public pages only show approved, published material; private contact details are kept separately and are never published.</p>
-          <p>Every submission receives a private recovery token. Contributors can use it to <Link href="/removal-request">remove or anonymise their encounter</Link>. This prototype still needs an operator contact address and a legally reviewed retention schedule before launch.</p>
+          <p>Every submission receives a private recovery token. Contributors can use it to {publicPreview ? <span>remove or anonymise their encounter when contributor tools reopen</span> : <Link href="/removal-request" prefetch={false}>remove or anonymise their encounter</Link>}. This prototype still needs an operator contact address and a legally reviewed retention schedule before launch.</p>
         </article>
       </main>
     </>

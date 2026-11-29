@@ -14,7 +14,7 @@ const links = [
   ["/about", "About"],
 ] as const;
 
-export function Header() {
+export function Header({ publicPreview = false }: { publicPreview?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -41,8 +41,10 @@ export function Header() {
             ))}
           </div>
           <div className="nav-actions">
-            <MemberNav close={() => setOpen(false)} />
-            <Link className="button button-small" href="/report" onClick={() => setOpen(false)}>Report an encounter</Link>
+            <MemberNav publicPreview={publicPreview} close={() => setOpen(false)} />
+            {publicPreview
+              ? <span className="button button-small preview-disabled" aria-disabled="true">Submissions paused</span>
+              : <Link className="button button-small" href="/report" prefetch={false} onClick={() => setOpen(false)}>Report an encounter</Link>}
           </div>
         </nav>
       </div>

@@ -90,8 +90,15 @@ test("@hero @mobile homepage artwork keeps its intrinsic layout across loading a
 test.describe.serial("production journey smoke tests", () => {
   test("staging gateway blocks anonymous traffic but leaves exact operational exceptions", async () => {
     const origin = "http://127.0.0.1:3100";
-    expect((await fetch(`${origin}/`)).status).toBe(401);
-    expect((await fetch(`${origin}/api/encounters`, { method: "POST", body: new FormData() })).status).toBe(401);
+    const navigation = await fetch(`${origin}/`);
+    expect(navigation.status).toBe(401);
+    expect(navigation.headers.get("www-authenticate")).toMatch(/^Basic /);
+    const backgroundApi = await fetch(`${origin}/api/encounters`, { method: "POST", body: new FormData() });
+    expect(backgroundApi.status).toBe(401);
+    expect(backgroundApi.headers.get("www-authenticate")).toMatch(/^Basic /);
+    const prefetch = await fetch(`${origin}/about`, { headers: { purpose: "prefetch", "next-router-prefetch": "1" } });
+    expect(prefetch.status).toBe(401);
+    expect(prefetch.headers.get("www-authenticate")).toMatch(/^Basic /);
     expect((await fetch(`${origin}/health/live`)).status).toBe(200);
     expect((await fetch(`${origin}/health/ready`)).status).toBe(200);
     expect((await fetch(`${origin}/api/webhooks/resend`)).status).toBe(401);
@@ -113,11 +120,11 @@ test.describe.serial("production journey smoke tests", () => {
       "/icon-192x192.png",
       "/icon-512x512.png",
     ]) {
-      const iconResponse = await page.request.get(iconPath);
+      const iconResponse = await page.request.get(iconPath, { headers: stagingGatewayHeaders() });
       expect(iconResponse.status(), `${iconPath} is served`).toBe(200);
       expect(iconResponse.headers()["content-type"], `${iconPath} is an image`).toMatch(/^image\//);
     }
-    const manifestResponse = await page.request.get("/manifest.webmanifest");
+    const manifestResponse = await page.request.get("/manifest.webmanifest", { headers: stagingGatewayHeaders() });
     expect(manifestResponse.status()).toBe(200);
     expect((await manifestResponse.json()).icons).toEqual(expect.arrayContaining([
       expect.objectContaining({ src: "/icon-192x192.png", sizes: "192x192" }),

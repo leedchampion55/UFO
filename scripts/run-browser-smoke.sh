@@ -53,5 +53,5 @@ npm run build >/dev/null
 npx playwright test
 export STAGING_PUBLIC_PREVIEW_ENABLED="true"
 export PUBLIC_SUBMISSIONS_ENABLED="false"
-npx playwright test tests/browser/public-preview.spec.ts --project=public-preview-chromium
+npx playwright test tests/browser/public-preview.spec.ts --project=public-preview-chromium --project=public-preview-webkit
 printf '{"timestamp":"%s","level":"info","event":"browser.smoke_completed","database":"disposable"}\n' "$(date -u +%FT%TZ)"

@@ -5,11 +5,38 @@ const origin = "http://127.0.0.1:3100";
 test("public preview exposes only read-only public content without gateway credentials", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
+  const backgroundDenials: Array<{ pathname: string; resourceType: string; challenge: boolean }> = [];
+  const authenticationChallenges: string[] = [];
+  context.on("response", (response) => {
+    if (response.headers()["www-authenticate"]) authenticationChallenges.push(new URL(response.url()).pathname);
+    if (response.status() !== 401) return;
+    backgroundDenials.push({
+      pathname: new URL(response.url()).pathname,
+      resourceType: response.request().resourceType(),
+      challenge: Boolean(response.headers()["www-authenticate"]),
+    });
+  });
   for (const pathname of ["/", "/about", "/encounters", "/matts-files", "/mothership", "/privacy"]) {
     const response = await page.goto(pathname);
     expect(response?.status(), `${pathname} should be public`).toBe(200);
     expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
+    if (pathname === "/") {
+      await expect(page.getByText("Read-only preview", { exact: true })).toBeVisible();
+    }
+    await expect(page.locator('a[href="/report"], a[href="/register"], a[href="/sign-in"], a[href="/mothership/new"], a[href="/removal-request"]')).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await page.waitForTimeout(250);
   }
+  await page.goto("/mothership");
+  const publicTopic = page.locator("a.topic-list-row").first();
+  await expect(publicTopic).toBeVisible();
+  await page.goto((await publicTopic.getAttribute("href"))!);
+  await expect(page.getByRole("heading", { name: "Read-only preview" })).toBeVisible();
+  await expect(page.locator('a[href="/register"], a[href="/sign-in"], a[href="/account"]')).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await page.waitForTimeout(250);
+  expect(backgroundDenials, `background 401 responses: ${JSON.stringify(backgroundDenials)}`).toEqual([]);
+  expect(authenticationChallenges, `unexpected Basic challenges: ${JSON.stringify(authenticationChallenges)}`).toEqual([]);
 
   expect((await fetch(`${origin}/reference-artwork.png`)).status).toBe(200);
   expect((await fetch(`${origin}/health/live`)).status).toBe(200);
@@ -27,6 +54,22 @@ test("public preview exposes only read-only public content without gateway crede
     "/api/encounters",
   ]) expect((await fetch(`${origin}${pathname}`)).status, `${pathname} should require the staging gateway`).toBe(401);
 
+  const protectedPrefetch = await fetch(`${origin}/report`, { headers: { purpose: "prefetch", "next-router-prefetch": "1", accept: "text/x-component" } });
+  expect(protectedPrefetch.status).toBe(401);
+  expect(protectedPrefetch.headers.get("www-authenticate")).toBeNull();
+  const protectedApi = await fetch(`${origin}/api/encounters`);
+  expect(protectedApi.status).toBe(401);
+  expect(protectedApi.headers.get("www-authenticate")).toBeNull();
+  const sessionApi = await fetch(`${origin}/api/auth/get-session`);
+  expect(sessionApi.status).toBe(401);
+  expect(sessionApi.headers.get("www-authenticate")).toBeNull();
+  const unavailablePage = await fetch(`${origin}/report`);
+  expect(unavailablePage.status).toBe(401);
+  expect(unavailablePage.headers.get("www-authenticate")).toBeNull();
+  const administratorEntry = await fetch(`${origin}/admin`);
+  expect(administratorEntry.status).toBe(401);
+  expect(administratorEntry.headers.get("www-authenticate")).toBeNull();
+
   for (const pathname of ["/", "/encounters", "/mothership", "/api/auth/sign-up/email", "/api/encounters"]) {
     expect((await fetch(`${origin}${pathname}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status, `POST ${pathname} should require the staging gateway`).toBe(401);
   }
@@ -34,4 +77,16 @@ test("public preview exposes only read-only public content without gateway crede
   expect((await fetch(`${origin}/api/webhooks/resend`)).status).toBe(401);
   expect((await fetch(`${origin}/api/webhooks/resend`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(400);
   await context.close();
+
+  const administratorContext = await browser.newContext({
+    httpCredentials: {
+      username: process.env.STAGING_ACCESS_USERNAME!,
+      password: process.env.STAGING_ACCESS_PASSWORD!,
+    },
+  });
+  const administratorPage = await administratorContext.newPage();
+  const administratorResponse = await administratorPage.goto("/admin/login");
+  expect(administratorResponse?.status()).toBe(200);
+  await expect(administratorPage.getByRole("heading", { name: "Mission Control" })).toBeVisible();
+  await administratorContext.close();
 });

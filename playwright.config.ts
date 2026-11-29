@@ -26,6 +26,10 @@ export default defineConfig({
       name: "public-preview-chromium",
       testMatch: /public-preview\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 1000 }, httpCredentials: undefined },
+    }, {
+      name: "public-preview-webkit",
+      testMatch: /public-preview\.spec\.ts/,
+      use: { ...devices["iPhone 13"], browserName: "webkit" as const, viewport: { width: 390, height: 844 }, httpCredentials: undefined },
     }] : []),
   ],
   webServer: {
