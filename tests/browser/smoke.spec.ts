@@ -81,7 +81,7 @@ test("@hero @mobile homepage artwork keeps its intrinsic layout across loading a
     await page.reload();
     await expectUncroppedHeroArtwork(page);
     await page.goto("/about");
-    await page.getByRole("link", { name: "What the UFO?! home" }).click();
+    await page.locator(".site-header").getByRole("link", { name: "What the UFO?! home" }).click();
     await expect(page).toHaveURL(/\/$/);
     await expectUncroppedHeroArtwork(page);
   }
