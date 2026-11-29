@@ -48,7 +48,7 @@ export default async function Home() {
 
       <section className="section latest-section">
         <div className="container">
-          <SectionHeading eyebrow="Fresh from the casebook" title="Latest encounters" copy="Recent accounts from the community, each read by Matt before it reaches the archive." action={<Link className="text-link" href="/encounters">View all encounters</Link>} />
+          <SectionHeading eyebrow="Fresh from the casebook" title="Latest encounters" copy="Recent accounts from the community, each reviewed before it reaches the archive." action={<Link className="text-link" href="/encounters">View all encounters</Link>} />
           {latest.length ? <div className="encounter-grid">{latest.map((encounter) => <EncounterCard key={encounter.slug} encounter={encounterCardData(encounter)} />)}</div> : <div className="empty-state"><span aria-hidden="true">◌</span><h3>The casebook is empty—for now</h3><p>{publicPreview ? "Submissions are paused during this read-only preview." : "If something unusual has stayed with you, you’re welcome to share it."}</p>{publicPreview ? <span className="button preview-disabled" aria-disabled="true">Submissions paused</span> : <Link className="button" href="/report" prefetch={false}>Share an encounter</Link>}</div>}
         </div>
       </section>
@@ -73,9 +73,9 @@ export default async function Home() {
           <div className="casefile-copy">
             <p className="stamp">Founder’s archive · more to come</p>
             <p className="eyebrow dark">Matt’s Files</p>
-            <h2>The stories that started it all.</h2>
-            <p>Matt James founded What the UFO?! to give unusual experiences a fair hearing. His own introduction and case files aren’t ready to share yet. When they are, you’ll get them in Matt’s words—not ours.</p>
-            <Link href="/matts-files" className="ink-link">Enter Matt’s archive</Link>
+            <h2>A few files of my own.</h2>
+            <p>I’m Matt James. I grew up in St Agnes, and I’ve always believed there may be someone else out there. I’ve had unusual experiences of my own, too. I’ll share them here properly when they’re ready—no dramatic reconstruction required.</p>
+            <Link href="/matts-files" className="ink-link">Open Matt’s Files</Link>
           </div>
         </div>
       </section>

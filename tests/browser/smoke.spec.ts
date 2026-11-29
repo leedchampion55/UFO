@@ -244,9 +244,12 @@ test.describe.serial("production journey smoke tests", () => {
   });
 });
 
-test("@mobile homepage and navigation remain usable", async ({ page }, testInfo) => {
+test("@mobile homepage, founder copy and navigation remain usable", async ({ page }, testInfo) => {
   test.skip(!testInfo.project.name.includes("mobile"));
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.locator("header")).toBeVisible();
+  for (const [pathname, heading] of [["/", "Have you seen something you can’t explain?"], ["/about", "Curiosity without the eye-roll"], ["/matts-files", "Matt’s Files"]]) {
+    await page.goto(pathname);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+    await expect(page.locator("header")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
 });

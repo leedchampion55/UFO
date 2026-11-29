@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       removalToken,
       message: failedUploads
         ? "Your encounter has been received, but one or more photographs could not be stored and will need review."
-        : "Thanks for sharing your encounter. Matt will read it before anything is published.",
+        : "Thanks for sharing your encounter. It’ll be reviewed before anything is published.",
     }, { status: 201 });
   } catch (error) {
     return safeErrorResponse(error);
