@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { mapLocationFormSchema, mapLocationUpdateData } from "@/lib/map-admin";
 import { encountersToGeoJson, filterMapEncounters, MAP_CLUSTER_OPTIONS, type PublicMapEncounter } from "@/lib/map-data";
+import { prisma } from "@/lib/prisma";
 import { isStagingPublicPreviewRequest } from "@/lib/staging-gateway";
 import { proxy } from "@/proxy";
 
@@ -11,6 +12,10 @@ const encounters: PublicMapEncounter[] = [
   { slug: "lights", title: "Lights", category: "UFOs & UAPs", categorySlug: "ufos-uaps", latitude: 50.2, longitude: -5.4, locationLabel: "West Cornwall", date: "2025", summary: "Approved summary" },
   { slug: "mist", title: "Mist", category: "Ghosts & Hauntings", categorySlug: "ghosts-hauntings", latitude: 50.21, longitude: -5.41, locationLabel: "Near the coast", date: null, summary: "Another approved summary" },
 ];
+
+after(async () => {
+  await prisma.$disconnect();
+});
 
 async function withPreviewEnvironment<T>(callback: () => T | Promise<T>) {
   const keys = ["APP_ENVIRONMENT", "STAGING_ACCESS_ENABLED", "STAGING_PUBLIC_PREVIEW_ENABLED", "STAGING_ACCESS_USERNAME", "STAGING_ACCESS_PASSWORD", "NODE_ENV", "NEXT_PUBLIC_APP_URL"] as const;
@@ -70,8 +75,51 @@ describe("Phase 5 encounters map", { concurrency: false }, () => {
     assert.match(sql, /"publicMapVisible" BOOLEAN NOT NULL DEFAULT false/);
     assert.match(sql, /"status" = 'PUBLISHED'/);
     assert.match(sql, /"publishedAt" IS NOT NULL/);
+    assert.match(sql, /"publicMapLocationLabel" IS NOT NULL/);
     assert.match(sql, /BETWEEN -90 AND 90/);
     assert.match(sql, /BETWEEN -180 AND 180/);
+  });
+
+  it("enforces public marker integrity at the PostgreSQL constraint boundary", async () => {
+    const category = await prisma.category.findFirstOrThrow({ where: { active: true }, select: { id: true } });
+    const suffix = crypto.randomUUID();
+    const marker = `[phase5-constraint-${suffix}]`;
+    let sequence = 0;
+    const base = (overrides: Record<string, unknown> = {}) => {
+      sequence += 1;
+      return {
+        caseReference: `MAP-CHECK-${suffix}-${sequence}`,
+        slug: `phase5-map-check-${suffix}-${sequence}`,
+        title: `${marker} synthetic constraint record`,
+        categoryId: category.id,
+        originalStoryContent: "Synthetic database constraint fixture.",
+        storyContent: "Synthetic database constraint fixture.",
+        publicationConsent: true,
+        ...overrides,
+      };
+    };
+
+    try {
+      const hidden = await prisma.encounter.create({ data: base() });
+      assert.equal(hidden.publicMapVisible, false);
+      const preparedHidden = await prisma.encounter.create({ data: base({ publicMapLatitude: 50.214, publicMapLongitude: -5.48, publicMapLocationLabel: "Near St Ives", publicMapVisible: false }) });
+      assert.equal(preparedHidden.publicMapVisible, false);
+      const valid = await prisma.encounter.create({ data: base({ status: "PUBLISHED", publishedAt: new Date(), publicMapLatitude: 50.214, publicMapLongitude: -5.48, publicMapLocationLabel: "Near St Ives", publicMapVisible: true }) });
+      assert.equal(valid.publicMapVisible, true);
+
+      await assert.rejects(() => prisma.encounter.create({ data: base({ status: "PUBLISHED", publishedAt: new Date(), publicMapLatitude: 50.214, publicMapLongitude: -5.48, publicMapLocationLabel: null, publicMapVisible: true }) }));
+      await assert.rejects(() => prisma.encounter.create({ data: base({ status: "PUBLISHED", publishedAt: new Date(), publicMapLatitude: 50.214, publicMapLongitude: -5.48, publicMapLocationLabel: "   ", publicMapVisible: true }) }));
+      await assert.rejects(() => prisma.encounter.create({ data: base({ status: "PUBLISHED", publishedAt: new Date(), publicMapLocationLabel: "Near St Ives", publicMapVisible: true }) }));
+      await assert.rejects(() => prisma.encounter.create({ data: base({ publicMapLatitude: 50.214, publicMapLocationLabel: "Near St Ives", publicMapVisible: false }) }));
+      await assert.rejects(() => prisma.encounter.create({ data: base({ status: "PUBLISHED", publishedAt: new Date(), publicMapLatitude: 91, publicMapLongitude: -5.48, publicMapLocationLabel: "Near St Ives", publicMapVisible: true }) }));
+      await assert.rejects(() => prisma.encounter.create({ data: base({ status: "PUBLISHED", publishedAt: new Date(), publicMapLatitude: 50.214, publicMapLongitude: -181, publicMapLocationLabel: "Near St Ives", publicMapVisible: true }) }));
+      await assert.rejects(() => prisma.encounter.create({ data: base({ status: "UNPUBLISHED", publicMapLatitude: 50.214, publicMapLongitude: -5.48, publicMapLocationLabel: "Near St Ives", publicMapVisible: true }) }));
+      await assert.rejects(() => prisma.encounter.create({ data: base({ status: "PENDING", publicMapLatitude: 50.214, publicMapLongitude: -5.48, publicMapLocationLabel: "Near St Ives", publicMapVisible: true }) }));
+      await assert.rejects(() => prisma.encounter.create({ data: base({ status: "PUBLISHED", publicMapLatitude: 50.214, publicMapLongitude: -5.48, publicMapLocationLabel: "Near St Ives", publicMapVisible: true }) }));
+      await assert.rejects(() => prisma.encounter.create({ data: base({ status: "PUBLISHED", publishedAt: new Date(), deletedAt: new Date(), publicMapLatitude: 50.214, publicMapLongitude: -5.48, publicMapLocationLabel: "Near St Ives", publicMapVisible: true }) }));
+    } finally {
+      await prisma.encounter.deleteMany({ where: { title: { startsWith: marker } } });
+    }
   });
 
   it("public map code selects no contact, testimony, token or administrative fields", async () => {

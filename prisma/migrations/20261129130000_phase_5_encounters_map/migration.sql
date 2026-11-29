@@ -25,6 +25,7 @@ ALTER TABLE "Encounter"
         AND "deletedAt" IS NULL
         AND "publicMapLatitude" IS NOT NULL
         AND "publicMapLongitude" IS NOT NULL
+        AND "publicMapLocationLabel" IS NOT NULL
         AND length(btrim("publicMapLocationLabel")) BETWEEN 2 AND 120
       )
     );
