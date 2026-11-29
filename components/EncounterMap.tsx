@@ -123,7 +123,7 @@ export function EncounterMap({ encounters }: { encounters: PublicMapEncounter[] 
         {mapState === "degraded" && <div className="map-resource-notice" role="status"><span>Some map details could not be received.</span><button type="button" onClick={() => setMapAttempt((attempt) => attempt + 1)}>Retry map</button></div>}
         {mapState === "failed" && <div className="map-message map-error" role="alert"><strong>The map signal has faded.</strong><p>The approved encounters remain available in the accessible list and archive below.</p><div className="map-error-actions"><button type="button" className="button button-outline" onClick={() => setMapAttempt((attempt) => attempt + 1)}>Retry the map</button><Link href="/encounters" className="text-link">Open the encounter archive</Link></div></div>}
         {mapState === "ready" && encounters.length === 0 && <p className="map-zero-notice" role="status">No sightings plotted yet. The map is ready for its first report.</p>}
-        <button type="button" className="map-reset" onClick={resetMap}>Reset to Cornwall</button>
+        <button type="button" className="map-reset" onClick={resetMap}>Reset View</button>
         {visibleSelected && <article className="map-preview" aria-live="polite">
           <button type="button" className="map-preview-close" aria-label="Close encounter preview" onClick={() => setSelected(null)}>×</button>
           <p className="card-category">{categoryMapStyle(visibleSelected.categorySlug).symbol} {visibleSelected.category}</p>

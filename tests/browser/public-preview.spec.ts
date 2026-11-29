@@ -147,7 +147,7 @@ test("empty public map retains the interactive Cornwall view and accessible alte
     await expect(page.getByRole("heading", { name: "No sightings plotted yet" })).toBeVisible();
     await page.getByRole("button", { name: "Ghosts & Hauntings" }).click();
     await expect(page.getByText("0 approved encounters", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Reset to Cornwall" }).click();
+    await page.getByRole("button", { name: "Reset View" }).click();
     expect(challenges).toEqual([]);
   } finally {
     await pool.query('UPDATE "Encounter" SET "publicMapVisible" = true WHERE id = ANY($1::text[])', [ids]);
