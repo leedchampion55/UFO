@@ -62,6 +62,7 @@ export async function POST(request: Request) {
         data: {
           status: nextStatus,
           publishedAt: null,
+          publicMapVisible: false,
           publishAnonymously: true,
           publicDisplayName: null,
         },

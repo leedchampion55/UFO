@@ -87,6 +87,25 @@ test("@hero @mobile homepage artwork keeps its intrinsic layout across loading a
   }
 });
 
+test("@hero @mobile encounters map renders responsively with a provider-failure fallback", async ({ browser, page }) => {
+  await page.goto("/map");
+  await expect(page.getByRole("heading", { name: "The Encounters Map" })).toBeVisible();
+  await expect(page.locator(".map-list-grid article")).toHaveCount(2);
+  await expect(page.locator(".encounters-map")).toBeVisible();
+  const stage = await page.locator(".map-stage").boundingBox();
+  expect(stage?.width).toBeGreaterThan(300);
+  expect(stage?.height).toBeGreaterThan(500);
+
+  const failedContext = await browser.newContext({ httpCredentials: { username: process.env.STAGING_ACCESS_USERNAME!, password: process.env.STAGING_ACCESS_PASSWORD! } });
+  await failedContext.route("https://tiles.openfreemap.org/**", (route) => route.abort("failed"));
+  const failedPage = await failedContext.newPage();
+  await failedPage.goto("/map");
+  await expect(failedPage.getByText("The map signal has faded.")).toBeVisible();
+  await expect(failedPage.locator(".map-list-grid article")).toHaveCount(2);
+  await expect(failedPage.getByRole("link", { name: "Open the encounter archive" })).toBeVisible();
+  await failedContext.close();
+});
+
 test.describe.serial("production journey smoke tests", () => {
   test("staging gateway blocks anonymous traffic but leaves exact operational exceptions", async () => {
     const origin = "http://127.0.0.1:3100";
@@ -154,12 +173,19 @@ test.describe.serial("production journey smoke tests", () => {
   test("administrator MFA, review, publication and unpublishing revocation work", async ({ page }) => {
     await signInAdmin(page);
     await page.goto(`/admin/encounters/${encounterId}`);
-    await expect(page.getByRole("heading", { name: encounterTitle })).toBeVisible();
+    await expect(page.getByRole("heading", { name: encounterTitle, level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "Approve and publish" }).click();
     await expect.poll(async () => (await pool.query<{ status: string }>('SELECT status::text FROM "Encounter" WHERE id = $1', [encounterId])).rows[0]!.status).toBe("PUBLISHED");
+    await page.getByLabel("Public latitude").fill("50.300");
+    await page.getByLabel("Public longitude").fill("-5.200");
+    await page.getByLabel("Public location label").fill("Near the north Cornwall coast");
+    await page.getByLabel(/Show this deliberately generalised marker/).check();
+    await page.getByRole("button", { name: "Save map location" }).click();
+    await expect.poll(async () => (await pool.query<{ publicMapVisible: boolean }>('SELECT "publicMapVisible" FROM "Encounter" WHERE id = $1', [encounterId])).rows[0]!.publicMapVisible).toBe(true);
     expect((await page.request.get(`/api/media/${mediaId}`)).status()).toBe(200);
     await page.getByRole("button", { name: "Unpublish" }).click();
     await expect.poll(async () => (await pool.query<{ status: string }>('SELECT status::text FROM "Encounter" WHERE id = $1', [encounterId])).rows[0]!.status).toBe("UNPUBLISHED");
+    expect((await pool.query<{ publicMapVisible: boolean }>('SELECT "publicMapVisible" FROM "Encounter" WHERE id = $1', [encounterId])).rows[0]!.publicMapVisible).toBe(false);
     expect((await fetch(`http://127.0.0.1:3100/api/media/${mediaId}`, { headers: stagingGatewayHeaders() })).status).toBe(404);
   });
 

@@ -11,6 +11,7 @@ const PUBLIC_PREVIEW_PAGES = new Set([
   "/contact",
   "/encounters",
   "/guidelines",
+  "/map",
   "/matts-files",
   "/mothership",
   "/privacy",

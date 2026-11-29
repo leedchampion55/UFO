@@ -26,5 +26,14 @@ await prisma.$transaction([
   prisma.twoFactor.updateMany({ where: { userId: created.user.id }, data: { verified: true } }),
   prisma.session.deleteMany({ where: { userId: created.user.id } }),
 ]);
-await writeFile(fixturePath, JSON.stringify({ adminEmail: email, adminPassword: password, adminSecret: secret }), { mode: 0o600 });
+const [ufoCategory, ghostCategory] = await Promise.all([
+  prisma.category.findUniqueOrThrow({ where: { slug: "ufos-uaps" } }),
+  prisma.category.findUniqueOrThrow({ where: { slug: "ghosts-hauntings" } }),
+]);
+const mapped = await Promise.all([
+  prisma.encounter.create({ data: { caseReference: `MAP-${suffix.slice(0, 8)}-A`, slug: `browser-map-lights-${suffix}`, title: "Synthetic lights near St Ives", categoryId: ufoCategory.id, originalStoryContent: "Synthetic browser fixture only. No genuine sighting is represented.", storyContent: "Synthetic browser fixture only. No genuine sighting is represented.", summary: "A fictional mapped encounter used solely to verify the public map experience.", approximateDate: "Autumn 2025", approximateLocation: "Private fixture location", publicationConsent: true, status: "PUBLISHED", publishedAt: new Date(), publicMapLatitude: 50.214, publicMapLongitude: -5.48, publicMapLocationLabel: "Near St Ives, west Cornwall", publicMapVisible: true } }),
+  prisma.encounter.create({ data: { caseReference: `MAP-${suffix.slice(0, 8)}-B`, slug: `browser-map-haunting-${suffix}`, title: "Synthetic mist at the engine house", categoryId: ghostCategory.id, originalStoryContent: "Synthetic browser fixture only. No genuine haunting is represented.", storyContent: "Synthetic browser fixture only. No genuine haunting is represented.", summary: "A fictional mapped case placed close by to exercise clustering and filtering.", approximateDate: "Winter 2024", publicationConsent: true, status: "PUBLISHED", publishedAt: new Date(), publicMapLatitude: 50.216, publicMapLongitude: -5.482, publicMapLocationLabel: "West Cornwall coast", publicMapVisible: true } }),
+]);
+await prisma.encounter.create({ data: { caseReference: `MAP-${suffix.slice(0, 8)}-H`, slug: `browser-map-hidden-${suffix}`, title: "Synthetic unpublished map record", categoryId: ufoCategory.id, originalStoryContent: "This private synthetic fixture must never appear on the map.", storyContent: "This private synthetic fixture must never appear on the map.", summary: "PRIVATE_FIXTURE_SUMMARY_MUST_NOT_LEAK", approximateLocation: "PRIVATE_FIXTURE_LOCATION_MUST_NOT_LEAK", publicationConsent: true, status: "UNPUBLISHED", publicMapLatitude: 50.3, publicMapLongitude: -5.2, publicMapLocationLabel: "Hidden fixture label", publicMapVisible: false, contact: { create: { email: "private-map-fixture@example.test", privateName: "Private Fixture" } } } });
+await writeFile(fixturePath, JSON.stringify({ adminEmail: email, adminPassword: password, adminSecret: secret, mapEncounterSlugs: mapped.map((encounter) => encounter.slug) }), { mode: 0o600 });
 await prisma.$disconnect();

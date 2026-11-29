@@ -33,6 +33,20 @@ If migration application fails, stop the release and preserve logs. Do not reset
 
 `npm run ops:test-migrations` creates a uniquely named disposable local database, applies all migrations, verifies completed migration records and drops it. It never resets the configured development database.
 
+### Phase 5 map migration rollout
+
+`20261129130000_phase_5_encounters_map` adds four optional map fields, a false visibility default, range/state integrity constraints, a moderation enum value and a lookup index. It does not derive coordinates or enable any existing row. Deploy it before the Phase 5 web build:
+
+1. Confirm and restore-test the latest Neon staging backup.
+2. Run `npm run ops:test-migrations` against disposable PostgreSQL 16 and review the migration SQL.
+3. Give only the one-off migration job the direct `ufo_migrator` URL and run `npm run db:migrate` once.
+4. Verify `npx prisma migrate status --config prisma7.config.ts` and confirm the new nullable columns/default/constraints.
+5. Confirm the pooled `ufo_app` role can select the new fields but still cannot create schema objects.
+6. Deploy the matching Railway web commit manually; do not deploy older code after the migration unless schema compatibility has been confirmed.
+7. Verify `/health/ready`, anonymous `/map`, Mission Control MFA editing, hide/unpublish revocation, CSP, attribution and the archive fallback with synthetic records only.
+
+The migration is additive, but PostgreSQL enum changes are not removed safely by a simple rollback. If web deployment fails, retain the additive database shape and roll back only to a schema-compatible application image; prefer a forward fix.
+
 ## Worker and maintenance services
 
 Use one private Railway worker service with the same application image but a **separate least-privilege variable set**, and start it with `npm run email:worker`. It has no public domain or inherited web health check. It receives the pooled database URL, pool settings, rate-limit pseudonymisation secret and Resend sending settings only—not Better Auth, `DIRECT_URL`, R2, webhook, administrator-notification or backup secrets. Atomic row claims, Resend idempotency keys, the global worker lease, ten-minute stale message-lock recovery and graceful SIGTERM handling minimize duplicate delivery. Delivery is still at-least-once across an upstream timeout; provider idempotency is part of the guarantee.
@@ -113,7 +127,7 @@ Run the full CI and browser suite, provider smoke messages, R2 publish/unpublish
 
 `.github/workflows/ci.yml` grants read-only repository permission and uses pinned GitHub Actions. It starts isolated PostgreSQL 16, runs exact `npm ci`, migrations, tracked-file credential/runtime checks, lint, typecheck, database tests, production build, high-severity production audit and Chromium smoke tests. A separate job builds `Dockerfile.backup` without publishing it, verifies Node.js 22 and PostgreSQL 16 tools, creates an encrypted logical backup of synthetic data, and restores it into a different disposable database. It has no production secrets or deployment step.
 
-`npm run test:browser` creates a unique disposable database and ignored mail/media directories, migrates/seeds them, runs desktop (1440 px) and mobile (390 px) Chromium journeys, then drops the database. Tests cover the home artwork/navigation, archive, anonymous evidence submission, administrator MFA, moderation/publication, protected-media access and unpublish revocation, member verification and a Mothership discussion. Never point `TEST_DATABASE_ADMIN_URL` or the browser suite at production.
+`npm run test:browser` creates a unique disposable database and ignored mail/media directories, migrates/seeds them, runs desktop (1440 px) and mobile (390 px) journeys, then drops the database. Tests cover the home artwork/navigation, archive, the public map and provider-failure fallback, anonymous evidence submission, administrator MFA and map approval, moderation/publication, protected-media and map revocation, member verification and a Mothership discussion. Public-preview checks run in desktop Chromium and iPhone WebKit. Never point `TEST_DATABASE_ADMIN_URL` or the browser suite at production.
 
 ## Connecting providers safely
 

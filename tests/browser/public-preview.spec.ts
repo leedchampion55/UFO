@@ -16,7 +16,7 @@ test("public preview exposes only read-only public content without gateway crede
       challenge: Boolean(response.headers()["www-authenticate"]),
     });
   });
-  for (const pathname of ["/", "/about", "/encounters", "/matts-files", "/mothership", "/privacy"]) {
+  for (const pathname of ["/", "/about", "/encounters", "/map", "/matts-files", "/mothership", "/privacy"]) {
     const response = await page.goto(pathname);
     expect(response?.status(), `${pathname} should be public`).toBe(200);
     expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
@@ -27,6 +27,18 @@ test("public preview exposes only read-only public content without gateway crede
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     await page.waitForTimeout(250);
   }
+  await page.goto("/map");
+  await expect(page.getByRole("heading", { name: "The Encounters Map" })).toBeVisible();
+  await expect(page.locator(".encounters-map")).toBeVisible();
+  await expect(page.locator(".map-list-grid article")).toHaveCount(2);
+  await expect(page.getByText("Synthetic unpublished map record")).toHaveCount(0);
+  await expect(page.getByText("PRIVATE_FIXTURE_SUMMARY_MUST_NOT_LEAK")).toHaveCount(0);
+  await page.getByRole("button", { name: "Strange Creatures" }).click();
+  await expect(page.getByRole("heading", { name: "No approved markers in this category" })).toBeVisible();
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("button", { name: "Show on map" }).first().click();
+  await expect(page.locator(".map-preview")).toBeVisible();
+  await expect(page.locator(".map-preview").getByRole("link", { name: "Read the full encounter" })).toHaveAttribute("href", /\/encounters\/browser-map-/);
   await page.goto("/mothership");
   const publicTopic = page.locator("a.topic-list-row").first();
   await expect(publicTopic).toBeVisible();

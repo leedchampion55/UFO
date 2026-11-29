@@ -73,7 +73,7 @@ Railway's Free plan sleeps and does not include cron jobs or region choice. A co
    - a migration owner for `DIRECT_URL` and schema changes;
    - a read/backup role appropriate to the logical export procedure.
 4. Use the `-pooler` endpoint in `DATABASE_URL` and the non-pooler endpoint in `DIRECT_URL`. Both must contain `sslmode=require`. Begin with `DATABASE_POOL_MAX=5` per process, a 5-second connect timeout and 30-second idle timeout. Keep the sum of web and worker pools below the compute connection allowance.
-5. Run the seven committed migrations once through the manual migration job. Never use `prisma db push`, `migrate dev`, a reset or a migration in every application start.
+5. Run the eight committed migrations once through the manual migration job. Never use `prisma db push`, `migrate dev`, a reset or a migration in every application start. The Phase 5 map migration must precede deployment of map-aware application code.
 6. Run `npx prisma migrate status --config prisma7.config.ts`, then `/health/ready`, then the browser acceptance sequence.
 7. Seed only synthetic staging accounts, discussions, encounters and generated test images. Create the administrator using the CLI and enrol a staging-only authenticator. Never import a development or production dump containing people.
 8. Enable the longest approved restore-history window available for the chosen plan and perform an instant-restore/branch drill. Also retain the independent encrypted logical export described in the operations runbook.

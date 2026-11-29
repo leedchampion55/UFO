@@ -7,6 +7,7 @@ import { requireAdmin, requireStrongAdmin } from "@/lib/auth";
 import { createCaseReference, createStableSlug, parseVideoLinks } from "@/lib/encounters";
 import { prepareImages } from "@/lib/media";
 import { deleteMediaObject, uploadMediaObject } from "@/lib/media-lifecycle";
+import { mapLocationUpdateData, parseMapLocationForm } from "@/lib/map-admin";
 import { prisma } from "@/lib/prisma";
 
 const editSchema = z.object({
@@ -66,14 +67,39 @@ export async function moderateEncounter(formData: FormData) {
   } as const;
   const next = map[intent];
   await prisma.$transaction([
-    prisma.encounter.update({ where: { id }, data: { status: next.status, publishedAt: intent === "publish" ? new Date() : intent === "unpublish" ? null : undefined } }),
+    prisma.encounter.update({ where: { id }, data: { status: next.status, publishedAt: intent === "publish" ? new Date() : null, publicMapVisible: next.status === "PUBLISHED" ? undefined : false } }),
     prisma.encounterModeration.create({ data: { encounterId: id, administratorId: administrator.id, action: next.action, previousStatus: existing.status, updatedStatus: next.status, reason } }),
     ...(intent === "publish" ? [prisma.encounterMedia.updateMany({ where: { encounterId: id, removedAt: null, storageStatus: "READY" }, data: { approvedAt: new Date(), approvedByAdminId: administrator.id } })] : []),
   ]);
   revalidatePath("/");
   revalidatePath("/encounters");
   revalidatePath("/matts-files");
+  revalidatePath("/map");
   revalidatePath(`/admin/encounters/${id}`);
+}
+
+export async function updateEncounterMapLocation(formData: FormData) {
+  const parsed = parseMapLocationForm(formData);
+  const { administrator } = await requireStrongAdmin(`/admin/encounters/${parsed.id}`);
+  const encounter = await prisma.encounter.findUniqueOrThrow({ where: { id: parsed.id }, select: { status: true, deletedAt: true } });
+  if (parsed.publicMapVisible && (encounter.status !== "PUBLISHED" || encounter.deletedAt)) throw new Error("Only a published encounter can be shown on the public map.");
+  const update = mapLocationUpdateData(parsed);
+  await prisma.$transaction([
+    prisma.encounter.update({ where: { id: parsed.id }, data: update }),
+    prisma.encounterModeration.create({
+      data: {
+        encounterId: parsed.id,
+        administratorId: administrator.id,
+        action: "MAP_LOCATION_UPDATED",
+        previousStatus: encounter.status,
+        updatedStatus: encounter.status,
+        reason: parsed.intent === "remove" ? "Public map marker removed" : update.publicMapVisible ? "Generalised public map marker approved" : "Public map location saved but hidden",
+        metadata: { publicMapVisible: update.publicMapVisible, publicMapLocationLabel: update.publicMapLocationLabel },
+      },
+    }),
+  ]);
+  revalidatePath("/map");
+  revalidatePath(`/admin/encounters/${parsed.id}`);
 }
 
 export async function createFounderFile(formData: FormData) {
@@ -135,7 +161,7 @@ export async function deleteEncounter(formData: FormData) {
   await prisma.$transaction([
     prisma.submissionContact.deleteMany({ where: { encounterId: id } }),
     prisma.encounterMedia.updateMany({ where: { encounterId: id }, data: { storageStatus: "DELETING", storageUpdatedAt: new Date(), removedAt: new Date(), approvedAt: null, approvedByAdminId: null } }),
-    prisma.encounter.update({ where: { id }, data: { status: "DELETED", deletedAt: new Date(), title: "Deleted encounter", storyContent: "", originalStoryContent: "", summary: null, publicDisplayName: null, approximateLocation: null } }),
+    prisma.encounter.update({ where: { id }, data: { status: "DELETED", deletedAt: new Date(), title: "Deleted encounter", storyContent: "", originalStoryContent: "", summary: null, publicDisplayName: null, approximateLocation: null, publicMapLatitude: null, publicMapLongitude: null, publicMapLocationLabel: null, publicMapVisible: false } }),
     prisma.encounterModeration.create({ data: { encounterId: id, administratorId: administrator.id, action: "DELETED", previousStatus: existing.status, updatedStatus: "DELETED" } }),
   ]);
   await Promise.all(existing.media.map((item) => deleteMediaObject(item.id).catch(() => undefined)));

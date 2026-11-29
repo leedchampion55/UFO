@@ -60,6 +60,7 @@ enum ModerationAction {
   DELETED
   MEDIA_APPROVED
   MEDIA_REMOVED
+  MAP_LOCATION_UPDATED
 }
 
 enum AdministratorRole {
@@ -132,6 +133,10 @@ model Encounter {
   approximateDate       String?
   approximateTime       String?
   approximateLocation   String?
+  publicMapLatitude     Float?
+  publicMapLongitude    Float?
+  publicMapLocationLabel String?
+  publicMapVisible      Boolean               @default(false)
   region                String?
   witnessCount          Int?
   publicDisplayName     String?
@@ -157,6 +162,7 @@ model Encounter {
   @@index([categoryId, status, publishedAt])
   @@index([founderFile, status, publishedAt])
   @@index([featured, status, publishedAt])
+  @@index([publicMapVisible, status, publishedAt])
   @@index([submittedAt])
 }
 

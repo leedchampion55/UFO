@@ -68,13 +68,16 @@ export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const development = process.env.NODE_ENV !== "production";
   const productionHttps = !development && process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://");
+  const mapRoute = request.nextUrl.pathname === "/map" || request.nextUrl.pathname.startsWith("/admin/encounters/");
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' 'nonce-${nonce}'`,
+    ...(mapRoute ? ["style-src-attr 'unsafe-inline'"] : []),
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `connect-src 'self'${development ? " ws: wss:" : ""}`,
+    `connect-src 'self'${mapRoute ? " https://tiles.openfreemap.org" : ""}${development ? " ws: wss:" : ""}`,
+    "worker-src 'self'",
     "media-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",

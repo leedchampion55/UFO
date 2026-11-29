@@ -9,6 +9,7 @@ import { MemberNav } from "./MemberNav";
 const links = [
   ["/", "Home"],
   ["/encounters", "Encounters"],
+  ["/map", "Sightings Map"],
   ["/matts-files", "Matt’s Files"],
   ["/mothership", "The Mothership"],
   ["/about", "About"],

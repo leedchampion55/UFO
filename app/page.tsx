@@ -53,6 +53,13 @@ export default async function Home() {
         </div>
       </section>
 
+      <section className="home-map-preview">
+        <div className="container home-map-grid">
+          <div className="home-map-art" aria-hidden="true"><span className="cornwall-outline">CORNWALL</span><i className="map-signal signal-one" /><i className="map-signal signal-two" /><i className="map-signal signal-three" /><div className="map-grid-lines" /></div>
+          <div className="home-map-copy"><p className="eyebrow">Signals across Cornwall</p><h2>Every strange story has a somewhere.</h2><p>Trace approved encounters across Cornwall and the Isles of Scilly. Every point is deliberately approximate, protecting witnesses while revealing the patterns that connect the case files.</p><Link href="/map" className="button">Explore the sightings map</Link></div>
+        </div>
+      </section>
+
       <section className="matts-preview">
         <div className="container casefile-wrap">
           <div className="casefile-photo">

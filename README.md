@@ -1,6 +1,6 @@
 # What the UFO?!
 
-A cinematic Cornish paranormal archive with moderated encounter publishing, free member accounts, encounter comments and The Mothership community forum.
+A cinematic Cornish paranormal archive with moderated encounter publishing, an interactive privacy-conscious sightings map, free member accounts, encounter comments and The Mothership community forum.
 
 Phase 4S.1 is a security-hardened, local-first application with production-capable Resend email and private Cloudflare R2 adapters, an authenticated staging gateway, least-privilege service configuration, durable encrypted database-backup storage, Railway/Neon configuration, CI, health checks, distributed maintenance leases and browser smoke tests. It is not deployed and no external account is required for local development.
 
@@ -162,6 +162,14 @@ It repairs confirmed object/record state, retries `DELETING` records, marks aban
 
 Contributor removal continues to unpublish immediately and erase private contact information; it does not silently establish a new evidence-deletion policy. The owner must approve a retention/deletion schedule before launch. Administrative deletion records an audit action and retries failed object deletion through reconciliation.
 
+## Encounters map
+
+`/map` uses MapLibre GL JS with OpenFreeMap's dark style to display only published encounters whose marker has been deliberately approved by an administrator. `publicMapLatitude`, `publicMapLongitude`, `publicMapLocationLabel` and `publicMapVisible` are separate from contributor-supplied location text. Existing and newly submitted encounters default to hidden. Mission Control requires current administrator MFA to place, approve, hide or remove a marker; coordinates are restricted to the Cornwall and Isles of Scilly map area and rounded to three decimals in the editor.
+
+The public projection contains only title, slug, category, approved summary/date and approved generalised location. It never selects contact records, original testimony, moderation notes, removal tokens or evidence metadata. Unpublishing, contributor removal and administrative deletion disable visibility immediately. The map includes a keyboard-accessible case list and continues to provide archive links if external tiles fail.
+
+The pinned MapLibre package is bundled from npm. Next.js emits MapLibre's explicitly configured worker as a hashed same-origin asset, following MapLibre's current Turbopack guidance; no public CDN hosts application code. OpenFreeMap tile requests are allowed only on `/map` and Mission Control encounter-editor responses. Required OpenStreetMap/OpenMapTiles attribution remains visible. OpenFreeMap offers its public instance without keys or usage charges but without an SLA; review its current terms before launch or switch to an approved/self-hosted style endpoint.
+
 ## Deployment and operations
 
 Railway, Neon, CI, maintenance, backup/restore, monitoring, staging, rollback and incident instructions are in [docs/OPERATIONS.md](docs/OPERATIONS.md). The provider-specific, approval-gated staging preflight and complete environment inventory are in [docs/STAGING.md](docs/STAGING.md). `railway.json` configures Railpack, a reproducible `npm ci` build, `/health/ready`, and bounded restarts; it does not deploy anything or contain credentials.
@@ -174,7 +182,7 @@ The operator-only `PUBLIC_SUBMISSIONS_ENABLED=false` switch rejects new encounte
 
 ## Database and migrations
 
-Prisma migrations live in `prisma/migrations`. Phase 4D adds only `OperationalLease`, used to serialize maintenance across application instances and recover automatically after lease expiry. `DATABASE_URL` is the pooled application URL; `DIRECT_URL` is the direct migration URL. Hosted validation requires TLS on both and rejects a pooled Neon endpoint in `DIRECT_URL`. The web and worker must not receive `DIRECT_URL`; `npm run db:migrate` validates a migration-only environment before running Prisma exactly once as a controlled release job—never in every replica start command.
+Prisma migrations live in `prisma/migrations`. Phase 4D adds `OperationalLease`; Phase 5 adds only optional public-map fields, integrity constraints, an audit action and an index. `DATABASE_URL` is the pooled application URL; `DIRECT_URL` is the direct migration URL. Hosted validation requires TLS on both and rejects a pooled Neon endpoint in `DIRECT_URL`. The web and worker must not receive `DIRECT_URL`; `npm run db:migrate` validates a migration-only environment before running Prisma exactly once as a controlled release job—never in every replica start command.
 
 Useful commands:
 
