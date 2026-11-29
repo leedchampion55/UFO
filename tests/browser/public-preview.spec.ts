@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { Pool } from "pg";
 
 const origin = "http://127.0.0.1:3100";
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+
+test.afterAll(async () => {
+  await pool.end();
+});
 
 test("public preview exposes only read-only public content without gateway credentials", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -30,6 +36,9 @@ test("public preview exposes only read-only public content without gateway crede
   await page.goto("/map");
   await expect(page.getByRole("heading", { name: "The Encounters Map" })).toBeVisible();
   await expect(page.locator(".encounters-map")).toBeVisible();
+  await expect(page.locator('.encounters-map[data-map-state="ready"]')).toBeVisible();
+  await expect(page.locator(".maplibregl-ctrl-zoom-in")).toBeVisible();
+  await expect(page.locator(".maplibregl-ctrl-attrib")).toBeVisible();
   await expect(page.locator(".map-list-grid article")).toHaveCount(2);
   await expect(page.getByText("Synthetic unpublished map record")).toHaveCount(0);
   await expect(page.getByText("PRIVATE_FIXTURE_SUMMARY_MUST_NOT_LEAK")).toHaveCount(0);
@@ -101,4 +110,34 @@ test("public preview exposes only read-only public content without gateway crede
   expect(administratorResponse?.status()).toBe(200);
   await expect(administratorPage.getByRole("heading", { name: "Mission Control" })).toBeVisible();
   await administratorContext.close();
+});
+
+test("empty public map retains the interactive Cornwall view and accessible alternative", async ({ page }) => {
+  const challenges: string[] = [];
+  page.on("response", (response) => {
+    if (response.headers()["www-authenticate"]) challenges.push(new URL(response.url()).pathname);
+  });
+  const mapped = await pool.query<{ id: string }>('SELECT id FROM "Encounter" WHERE "publicMapVisible" = true');
+  expect(mapped.rowCount).toBeGreaterThan(0);
+  const ids = mapped.rows.map((row) => row.id);
+  await pool.query('UPDATE "Encounter" SET "publicMapVisible" = false WHERE id = ANY($1::text[])', [ids]);
+  try {
+    const response = await page.goto("/map");
+    expect(response?.status()).toBe(200);
+    expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
+    await expect(page.getByRole("heading", { name: "The Encounters Map" })).toBeVisible();
+    await expect(page.locator('.encounters-map[data-map-state="ready"]')).toBeVisible();
+    await expect(page.locator(".maplibregl-ctrl-zoom-in")).toBeVisible();
+    await expect(page.locator(".maplibregl-ctrl-attrib")).toBeVisible();
+    await expect(page.getByText("No sightings plotted yet. The map is ready for its first report.", { exact: true })).toBeVisible();
+    await expect(page.getByText("0 approved encounters", { exact: true })).toBeVisible();
+    await expect(page.locator(".map-list-grid article")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "No sightings plotted yet" })).toBeVisible();
+    await page.getByRole("button", { name: "Ghosts & Hauntings" }).click();
+    await expect(page.getByText("0 approved encounters", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Reset to Cornwall" }).click();
+    expect(challenges).toEqual([]);
+  } finally {
+    await pool.query('UPDATE "Encounter" SET "publicMapVisible" = true WHERE id = ANY($1::text[])', [ids]);
+  }
 });

@@ -110,6 +110,7 @@ export function EncounterMap({ encounters }: { encounters: PublicMapEncounter[] 
         <div ref={containerRef} className="encounters-map" role="application" aria-label="Interactive map of published Cornwall encounters" data-map-state={mapState} />
         {mapState === "loading" && <div className="map-message" role="status">Tuning the map receiver…</div>}
         {mapState === "failed" && <div className="map-message map-error" role="alert"><strong>The map signal has faded.</strong><p>The approved encounters remain available in the accessible list and archive below.</p><Link href="/encounters" className="text-link">Open the encounter archive</Link></div>}
+        {mapState === "ready" && encounters.length === 0 && <p className="map-zero-notice" role="status">No sightings plotted yet. The map is ready for its first report.</p>}
         <button type="button" className="map-reset" onClick={resetMap}>Reset to Cornwall</button>
         {visibleSelected && <article className="map-preview" aria-live="polite">
           <button type="button" className="map-preview-close" aria-label="Close encounter preview" onClick={() => setSelected(null)}>×</button>
@@ -126,7 +127,7 @@ export function EncounterMap({ encounters }: { encounters: PublicMapEncounter[] 
       {filtered.length ? <div className="map-list-grid">{filtered.map((encounter) => <article key={encounter.slug}>
         <span className="map-list-symbol" style={{ "--marker-colour": categoryMapStyle(encounter.categorySlug).colour } as React.CSSProperties} aria-hidden="true">{categoryMapStyle(encounter.categorySlug).symbol}</span>
         <div><p className="card-category">{encounter.category}</p><h3>{encounter.title}</h3><p>{encounter.locationLabel}{encounter.date ? ` · ${encounter.date}` : ""}</p><button type="button" onClick={() => focusEncounter(encounter)}>Show on map</button><Link href={`/encounters/${encounter.slug}`}>Read case file</Link></div>
-      </article>)}</div> : <div className="empty-state compact"><span aria-hidden="true">◎</span><h3>No approved markers in this category</h3><p>Try another category or browse the complete encounter archive.</p><Link className="button button-outline" href="/encounters">Browse encounters</Link></div>}
+      </article>)}</div> : <div className="empty-state compact"><span aria-hidden="true">◎</span><h3>{encounters.length === 0 ? "No sightings plotted yet" : "No approved markers in this category"}</h3><p>{encounters.length === 0 ? "The Cornwall map is ready for its first approved report. Published stories remain available in the encounter archive." : "Try another category or browse the complete encounter archive."}</p><Link className="button button-outline" href="/encounters">Browse encounters</Link></div>}
     </section>
   </>;
 }
