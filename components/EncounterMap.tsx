@@ -19,14 +19,17 @@ export function EncounterMap({ encounters }: { encounters: PublicMapEncounter[] 
   const encountersRef = useRef(encounters);
   const [category, setCategory] = useState("all");
   const [selected, setSelected] = useState<PublicMapEncounter | null>(null);
-  const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
+  const [mapState, setMapState] = useState<"loading" | "ready" | "degraded" | "failed">("loading");
+  const [mapAttempt, setMapAttempt] = useState(0);
   const filtered = useMemo(() => filterMapEncounters(encounters, category), [encounters, category]);
   const visibleSelected = selected && filtered.some((encounter) => encounter.slug === selected.slug) ? selected : null;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     let active = true;
+    let styleReady = false;
     let resizeObserver: ResizeObserver | undefined;
+    setMapState("loading");
     void loadMapLibre().then((maplibre) => {
       if (!active || !containerRef.current) return;
       const map = new maplibre.Map({
@@ -43,33 +46,41 @@ export function EncounterMap({ encounters }: { encounters: PublicMapEncounter[] 
       mapRef.current = map;
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
       map.addControl(new maplibre.AttributionControl({ compact: true, customAttribution: '<a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>' }), "bottom-right");
-      map.on("load", () => {
+      map.on("style.load", () => {
         if (!active) return;
-        map.addSource(SOURCE_ID, { type: "geojson", data: encountersToGeoJson(encountersRef.current), ...MAP_CLUSTER_OPTIONS });
-        map.addLayer({ id: "encounter-clusters", type: "circle", source: SOURCE_ID, filter: ["has", "point_count"], paint: { "circle-color": "#15323b", "circle-radius": ["step", ["get", "point_count"], 18, 10, 23, 30, 29], "circle-stroke-color": "#a4ff45", "circle-stroke-width": 2, "circle-opacity": 0.94 } });
-        map.addLayer({ id: "encounter-cluster-count", type: "symbol", source: SOURCE_ID, filter: ["has", "point_count"], layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 13 }, paint: { "text-color": "#f2e9d8" } });
-        map.addLayer({ id: "encounter-points-glow", type: "circle", source: SOURCE_ID, filter: ["!", ["has", "point_count"]], paint: { "circle-radius": 13, "circle-color": ["get", "colour"], "circle-opacity": 0.18, "circle-blur": 0.5 } });
-        map.addLayer({ id: "encounter-points", type: "circle", source: SOURCE_ID, filter: ["!", ["has", "point_count"]], paint: { "circle-radius": 7, "circle-color": ["get", "colour"], "circle-stroke-color": "#071118", "circle-stroke-width": 2 } });
-        map.on("click", "encounter-clusters", async (event) => {
-          const feature = map.queryRenderedFeatures(event.point, { layers: ["encounter-clusters"] })[0];
-          const clusterId = Number(feature?.properties?.cluster_id);
-          if (!Number.isFinite(clusterId)) return;
-          const zoom = await (map.getSource(SOURCE_ID) as GeoJSONSource).getClusterExpansionZoom(clusterId);
-          if (feature.geometry.type === "Point") map.easeTo({ center: feature.geometry.coordinates as [number, number], zoom, duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450 });
-        });
-        map.on("click", "encounter-points", (event) => {
-          const encounter = event.features?.[0] ? encounterFromFeature(event.features[0], encountersRef.current) : null;
-          if (encounter) setSelected(encounter);
-        });
-        for (const layer of ["encounter-clusters", "encounter-points"]) {
-          map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
-          map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
+        styleReady = true;
+        if (!map.getSource(SOURCE_ID)) {
+          map.addSource(SOURCE_ID, { type: "geojson", data: encountersToGeoJson(encountersRef.current), ...MAP_CLUSTER_OPTIONS });
+          map.addLayer({ id: "encounter-clusters", type: "circle", source: SOURCE_ID, filter: ["has", "point_count"], paint: { "circle-color": "#15323b", "circle-radius": ["step", ["get", "point_count"], 18, 10, 23, 30, 29], "circle-stroke-color": "#a4ff45", "circle-stroke-width": 2, "circle-opacity": 0.94 } });
+          map.addLayer({ id: "encounter-cluster-count", type: "symbol", source: SOURCE_ID, filter: ["has", "point_count"], layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 13 }, paint: { "text-color": "#f2e9d8" } });
+          map.addLayer({ id: "encounter-points-glow", type: "circle", source: SOURCE_ID, filter: ["!", ["has", "point_count"]], paint: { "circle-radius": 13, "circle-color": ["get", "colour"], "circle-opacity": 0.18, "circle-blur": 0.5 } });
+          map.addLayer({ id: "encounter-points", type: "circle", source: SOURCE_ID, filter: ["!", ["has", "point_count"]], paint: { "circle-radius": 7, "circle-color": ["get", "colour"], "circle-stroke-color": "#071118", "circle-stroke-width": 2 } });
+          map.on("click", "encounter-clusters", async (event) => {
+            const feature = map.queryRenderedFeatures(event.point, { layers: ["encounter-clusters"] })[0];
+            const clusterId = Number(feature?.properties?.cluster_id);
+            if (!Number.isFinite(clusterId)) return;
+            const zoom = await (map.getSource(SOURCE_ID) as GeoJSONSource).getClusterExpansionZoom(clusterId);
+            if (feature.geometry.type === "Point") map.easeTo({ center: feature.geometry.coordinates as [number, number], zoom, duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450 });
+          });
+          map.on("click", "encounter-points", (event) => {
+            const encounter = event.features?.[0] ? encounterFromFeature(event.features[0], encountersRef.current) : null;
+            if (encounter) setSelected(encounter);
+          });
+          for (const layer of ["encounter-clusters", "encounter-points"]) {
+            map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
+            map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
+          }
         }
         setMapState("ready");
       });
       map.on("error", () => {
-        if (active && !map.loaded()) setMapState("failed");
+        if (!active) return;
+        // Style/worker failures prevent initialization and need an explicit retry.
+        // Tile, sprite and glyph failures after style initialization are normally
+        // recoverable and must not permanently cover an otherwise usable map.
+        setMapState(styleReady ? "degraded" : "failed");
       });
+      map.on("idle", () => { if (active && styleReady) setMapState("ready"); });
       resizeObserver = new ResizeObserver(() => map.resize());
       resizeObserver.observe(containerRef.current);
     }).catch(() => { if (active) setMapState("failed"); });
@@ -79,7 +90,7 @@ export function EncounterMap({ encounters }: { encounters: PublicMapEncounter[] 
       mapRef.current?.remove();
       mapRef.current = null;
     };
-  }, []);
+  }, [mapAttempt]);
 
   useEffect(() => {
     encountersRef.current = filtered;
@@ -109,7 +120,8 @@ export function EncounterMap({ encounters }: { encounters: PublicMapEncounter[] 
       <div className="map-stage">
         <div ref={containerRef} className="encounters-map" role="application" aria-label="Interactive map of published Cornwall encounters" data-map-state={mapState} />
         {mapState === "loading" && <div className="map-message" role="status">Tuning the map receiver…</div>}
-        {mapState === "failed" && <div className="map-message map-error" role="alert"><strong>The map signal has faded.</strong><p>The approved encounters remain available in the accessible list and archive below.</p><Link href="/encounters" className="text-link">Open the encounter archive</Link></div>}
+        {mapState === "degraded" && <div className="map-resource-notice" role="status"><span>Some map details could not be received.</span><button type="button" onClick={() => setMapAttempt((attempt) => attempt + 1)}>Retry map</button></div>}
+        {mapState === "failed" && <div className="map-message map-error" role="alert"><strong>The map signal has faded.</strong><p>The approved encounters remain available in the accessible list and archive below.</p><div className="map-error-actions"><button type="button" className="button button-outline" onClick={() => setMapAttempt((attempt) => attempt + 1)}>Retry the map</button><Link href="/encounters" className="text-link">Open the encounter archive</Link></div></div>}
         {mapState === "ready" && encounters.length === 0 && <p className="map-zero-notice" role="status">No sightings plotted yet. The map is ready for its first report.</p>}
         <button type="button" className="map-reset" onClick={resetMap}>Reset to Cornwall</button>
         {visibleSelected && <article className="map-preview" aria-live="polite">

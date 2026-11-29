@@ -73,7 +73,7 @@ export function proxy(request: NextRequest) {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' 'nonce-${nonce}'`,
-    ...(mapRoute ? ["style-src-attr 'unsafe-inline'"] : []),
+    ...(mapRoute ? ["style-src-attr 'unsafe-inline'", "style-src-elem 'self' 'unsafe-inline'"] : []),
     "img-src 'self' data: blob:",
     "font-src 'self'",
     `connect-src 'self'${mapRoute ? " https://tiles.openfreemap.org" : ""}${development ? " ws: wss:" : ""}`,

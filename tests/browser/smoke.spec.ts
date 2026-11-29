@@ -96,13 +96,37 @@ test("@hero @mobile encounters map renders responsively with a provider-failure 
   expect(stage?.width).toBeGreaterThan(300);
   expect(stage?.height).toBeGreaterThan(500);
 
+  const transientContext = await browser.newContext({ httpCredentials: { username: process.env.STAGING_ACCESS_USERNAME!, password: process.env.STAGING_ACCESS_PASSWORD! } });
+  let failTiles = false;
+  let failedTileCount = 0;
+  await transientContext.route("https://tiles.openfreemap.org/**", (route) => {
+    if (failTiles && route.request().url().endsWith(".pbf") && failedTileCount < 3) {
+      failedTileCount += 1;
+      return route.abort("failed");
+    }
+    return route.continue();
+  });
+  const transientPage = await transientContext.newPage();
+  await transientPage.goto("/map");
+  await expect(transientPage.locator('.encounters-map[data-map-state="ready"]')).toBeVisible();
+  failTiles = true;
+  await transientPage.locator(".maplibregl-ctrl-zoom-in").click({ clickCount: 3 });
+  await expect.poll(() => failedTileCount).toBeGreaterThan(0);
+  await expect(transientPage.getByText("The map signal has faded.")).toHaveCount(0);
+  await expect(transientPage.locator(".encounters-map")).not.toHaveAttribute("data-map-state", "failed");
+  await transientContext.close();
+
   const failedContext = await browser.newContext({ httpCredentials: { username: process.env.STAGING_ACCESS_USERNAME!, password: process.env.STAGING_ACCESS_PASSWORD! } });
-  await failedContext.route("https://tiles.openfreemap.org/**", (route) => route.abort("failed"));
+  let providerUnavailable = true;
+  await failedContext.route("https://tiles.openfreemap.org/**", (route) => providerUnavailable ? route.abort("failed") : route.continue());
   const failedPage = await failedContext.newPage();
   await failedPage.goto("/map");
   await expect(failedPage.getByText("The map signal has faded.")).toBeVisible();
   await expect(failedPage.locator(".map-list-grid article")).toHaveCount(2);
   await expect(failedPage.getByRole("link", { name: "Open the encounter archive" })).toBeVisible();
+  providerUnavailable = false;
+  await failedPage.getByRole("button", { name: "Retry the map" }).click();
+  await expect(failedPage.locator('.encounters-map[data-map-state="ready"]')).toBeVisible();
   await failedContext.close();
 });
 

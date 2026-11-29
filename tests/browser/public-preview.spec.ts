@@ -13,6 +13,14 @@ test("public preview exposes only read-only public content without gateway crede
   const page = await context.newPage();
   const backgroundDenials: Array<{ pathname: string; resourceType: string; challenge: boolean }> = [];
   const authenticationChallenges: string[] = [];
+  const mapRequestFailures: string[] = [];
+  const contentSecurityPolicyErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && message.text().includes("Content Security Policy")) contentSecurityPolicyErrors.push(message.text());
+  });
+  context.on("requestfailed", (request) => {
+    if (new URL(request.url()).hostname === "tiles.openfreemap.org") mapRequestFailures.push(request.url());
+  });
   context.on("response", (response) => {
     if (response.headers()["www-authenticate"]) authenticationChallenges.push(new URL(response.url()).pathname);
     if (response.status() !== 401) return;
@@ -33,6 +41,8 @@ test("public preview exposes only read-only public content without gateway crede
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     await page.waitForTimeout(250);
   }
+  mapRequestFailures.length = 0;
+  contentSecurityPolicyErrors.length = 0;
   await page.goto("/map");
   await expect(page.getByRole("heading", { name: "The Encounters Map" })).toBeVisible();
   await expect(page.locator(".encounters-map")).toBeVisible();
@@ -58,6 +68,8 @@ test("public preview exposes only read-only public content without gateway crede
   await page.waitForTimeout(250);
   expect(backgroundDenials, `background 401 responses: ${JSON.stringify(backgroundDenials)}`).toEqual([]);
   expect(authenticationChallenges, `unexpected Basic challenges: ${JSON.stringify(authenticationChallenges)}`).toEqual([]);
+  expect(mapRequestFailures, `failed OpenFreeMap requests: ${JSON.stringify(mapRequestFailures)}`).toEqual([]);
+  expect(contentSecurityPolicyErrors, `map CSP errors: ${JSON.stringify(contentSecurityPolicyErrors)}`).toEqual([]);
 
   expect((await fetch(`${origin}/reference-artwork.png`)).status).toBe(200);
   expect((await fetch(`${origin}/health/live`)).status).toBe(200);

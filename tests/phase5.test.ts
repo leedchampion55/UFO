@@ -66,6 +66,7 @@ describe("Phase 5 encounters map", { concurrency: false }, () => {
       assert.match(policy, /connect-src 'self' https:\/\/tiles\.openfreemap\.org/);
       assert.match(policy, /worker-src 'self'/);
       assert.match(policy, /style-src-attr 'unsafe-inline'/);
+      assert.match(policy, /style-src-elem 'self' 'unsafe-inline'/);
       assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow, noarchive");
     });
   });
