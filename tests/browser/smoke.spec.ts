@@ -43,6 +43,50 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await pool.end(); });
 
+async function expectUncroppedHeroArtwork(page: Page) {
+  const artwork = page.locator(".hero-art img");
+  await expect(artwork).toBeVisible();
+  await expect.poll(() => artwork.evaluate((image: HTMLImageElement) => image.complete ? image.naturalWidth : 0)).toBe(1536);
+  const geometry = await artwork.evaluate((image: HTMLImageElement) => {
+    const imageBox = image.getBoundingClientRect();
+    const containerBox = image.parentElement!.getBoundingClientRect();
+    return {
+      containerWidth: containerBox.width,
+      imageWidth: imageBox.width,
+      imageHeight: imageBox.height,
+      leftDifference: imageBox.left - containerBox.left,
+      rightDifference: containerBox.right - imageBox.right,
+      naturalWidth: image.naturalWidth,
+      naturalHeight: image.naturalHeight,
+    };
+  });
+  expect(geometry.naturalWidth).toBe(1536);
+  expect(geometry.naturalHeight).toBe(1024);
+  expect(Math.abs(geometry.imageWidth - geometry.containerWidth)).toBeLessThan(1);
+  expect(Math.abs(geometry.leftDifference)).toBeLessThan(1);
+  expect(Math.abs(geometry.rightDifference)).toBeLessThan(1);
+  expect(Math.abs(geometry.imageWidth / geometry.imageHeight - 1.5)).toBeLessThan(0.002);
+}
+
+test("@hero @mobile homepage artwork keeps its intrinsic layout across loading and navigation", async ({ page }) => {
+  for (const viewport of [
+    { width: 1440, height: 1000 },
+    { width: 1024, height: 900 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expectUncroppedHeroArtwork(page);
+    await page.reload();
+    await expectUncroppedHeroArtwork(page);
+    await page.goto("/about");
+    await page.getByRole("link", { name: "What the UFO?! home" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expectUncroppedHeroArtwork(page);
+  }
+});
+
 test.describe.serial("production journey smoke tests", () => {
   test("staging gateway blocks anonymous traffic but leaves exact operational exceptions", async () => {
     const origin = "http://127.0.0.1:3100";

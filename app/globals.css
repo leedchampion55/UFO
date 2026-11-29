@@ -516,9 +516,9 @@ h3 { font-size: clamp(1.65rem, 2.5vw, 2.25rem); }
 
 /* Home */
 .home-hero { position: relative; background: var(--midnight-deep); overflow: hidden; }
-.hero-art { position: relative; width: 100%; aspect-ratio: 3/2; max-height: min(82vh, 900px); min-height: 520px; }
+.hero-art { position: relative; width: 100%; }
 .hero-art::after { content: ""; position: absolute; inset: auto 0 0; height: 28%; background: linear-gradient(transparent, var(--midnight)); }
-.hero-art img { object-fit: cover; object-position: center; }
+.hero-art img { display: block; width: 100%; height: auto; }
 .mobile-hero-copy { display: none; }
 .hero-intro { position: relative; z-index: 2; max-width: 980px; margin-top: -3.5rem; padding: 0 0 clamp(3.8rem, 6.8vw, 6rem); text-align: center; }
 .hero-intro h1 { max-width: 950px; margin: 0 auto 1.5rem; font-size: clamp(3.5rem, 7.2vw, 7.1rem); }
@@ -582,8 +582,6 @@ h3 { font-size: clamp(1.65rem, 2.5vw, 2.25rem); }
   .unknown-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
-  .hero-art { min-height: auto; aspect-ratio: 3/2; }
-  .hero-art img { object-fit: contain; object-position: top center; }
   .mobile-hero-copy { display: block; padding: .65rem 1rem; text-align: center; color: var(--green); font-family: "Permanent Marker"; font-size: .95rem; }
   .mobile-hero-copy p { margin: 0; }
   .hero-intro { margin-top: 0; padding-top: 2.5rem; }

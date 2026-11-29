@@ -73,7 +73,7 @@ jobs:
       - name: Production dependency audit
         run: npm audit --omit=dev --audit-level=high
       - name: Install Chromium for smoke tests
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - name: Browser smoke tests with disposable database
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ufo_ci@127.0.0.1:5432/postgres

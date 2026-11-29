@@ -21,7 +21,14 @@ export default async function Home() {
     <main>
       <section className="home-hero" aria-labelledby="home-hero-title">
         <div className="hero-art">
-          <Image src="/reference-artwork.png" alt="What the UFO?! artwork: a UFO beams green light onto a Cornish tin mine above a moonlit coast" fill priority sizes="100vw" />
+          <Image
+            src="/reference-artwork.png"
+            alt="What the UFO?! artwork: a UFO beams green light onto a Cornish tin mine above a moonlit coast"
+            width={1536}
+            height={1024}
+            preload
+            sizes="100vw"
+          />
         </div>
         <div className="mobile-hero-copy">
           <p>Strange Encounters of the Cornish Kind</p>
