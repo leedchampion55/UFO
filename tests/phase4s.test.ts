@@ -93,6 +93,8 @@ describe("Phase 4S.1 staging hardening", { concurrency: false }, () => {
     assert.throws(() => validateServiceEnvironment("email-worker", { ...worker, RESEND_API_KEY: undefined }), /Resend configuration/);
 
     assert.equal(validateServiceEnvironment("migration", { ...production, DIRECT_URL: directUrl }).DIRECT_URL, directUrl);
+    assert.throws(() => validateServiceEnvironment("migration", production), /DIRECT_URL/);
+    assert.throws(() => validateServiceEnvironment("migration", { ...production, DATABASE_URL: pooledUrl }), /privileged variables/);
     assert.throws(() => validateServiceEnvironment("migration", { ...production, DIRECT_URL: directUrl, DATABASE_URL: pooledUrl }), /privileged variables/);
     assert.equal(validateServiceEnvironment("media-maintenance", { ...production, DATABASE_URL: pooledUrl, ...liveR2 }).STORAGE_DRIVER, "r2");
 
